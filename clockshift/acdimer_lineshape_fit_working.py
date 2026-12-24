@@ -51,7 +51,7 @@ Bootstrapplots = True
 Correlations = True
 
 # save dataframe of convolutions
-Save = True
+Save = False
 # saveConv = False
 
 # determines whether convolved lineshape fit to data has offset parameter
@@ -124,7 +124,7 @@ def GenerateSpectraFit(Ebfix):
 savefile = 'acdimer_lineshape_results.xlsx'
 
 ### metadata
-metadata_filename = 'metadata_dimer_file.xlsx'
+metadata_filename = 'dimer_metadata_file.xlsx'
 metadata_file = os.path.join(proj_path, metadata_filename)
 metadata = pd.read_excel(metadata_file)
 # if no filename selected, code will run over all files described in metadata (TO DO)

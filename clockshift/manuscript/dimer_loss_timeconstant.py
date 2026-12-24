@@ -35,7 +35,7 @@ def expdecayfixed(t, A, tau):
 def decay_from_one(t, tau):
 	return np.exp(-t/np.abs(tau))
 
-Save = True
+Save = False
 
 # create file names
 filenames = ['2024-11-21_H_e.dat',
@@ -73,8 +73,7 @@ subplotlabel_font = 10
 
 fig, axes = plt.subplots(1,1, figsize=(fig_width, 7/10*fig_width))
 # axs = axes.flatten()
-if Save:
-	fig_m, ax_m = plt.subplots(figsize=(fig_width, 3/5*fig_width))
+fig_m, ax_m = plt.subplots(figsize=(fig_width, 3/5*fig_width))
 
 # loop over files
 for j, file in enumerate(filenames):
@@ -196,13 +195,12 @@ for j, file in enumerate(filenames):
 		y = data[yname][plot_mask]
 		yerr = data['em_' + yname][plot_mask]
 		ax.errorbar(x_plot, y, yerr=yerr, label=label, **sty)
-		if Save:
-			if yname=='loss_b/loss_a':
-				ax_m.set(xlabel=r'Time until swap $t_\pi$ [ms]', ylabel=r'Imaged loss ratio $\delta N_2/\delta N_1$')
-				y=data[yname][plot_mask]
-				yerr=data['em_' + yname][plot_mask]
-				ax_m.errorbar(x_plot, y, yerr=yerr, label=label, **sty)
-				ax_m.legend(frameon=False)
+		if yname=='loss_b/loss_a':
+			ax_m.set(xlabel=r'Time until swap $t_\pi$ [ms]', ylabel=r'Imaged loss ratio $\delta N_2/\delta N_1$')
+			y=data[yname][plot_mask]
+			yerr=data['em_' + yname][plot_mask]
+			ax_m.errorbar(x_plot, y, yerr=yerr, label=label, **sty)
+			ax_m.legend(frameon=False)
 		
 	# estimate error in dimer population
 	# t_spec_to_img = 26.6  # ms
@@ -217,9 +215,8 @@ for j, file in enumerate(filenames):
 	tt = np.linspace(x.min(), xmax, 100)
 	ax.plot(tt, fit_func(tt, *popt), color=colors[j], 
 		 linestyle=linestyles[j], label=tau_print)
-	if Save:
-		ax_m.plot(tt, fit_func(tt, *popt), #label=tau_print, 
-			color=colors[j], linestyle=linestyles[j])
+	ax_m.plot(tt, fit_func(tt, *popt), #label=tau_print, 
+		color=colors[j], linestyle=linestyles[j])
 	
 # out of loop, final plot options
 # for ax in ax:
@@ -230,18 +227,20 @@ for j, file in enumerate(filenames):
 axes.axhline(1.0, color='gray', linestyle='--', linewidth=1)
 axes.text(0.5, 1.0, 'Balanced loss', transform=axes.get_yaxis_transform(),
 	va='bottom', ha='left', color='gray', fontsize=font_size)
-if Save:
-	ax_m.axhline(1.0, color='gray', linestyle='--', linewidth=1)
-	ax_m.text(0.5, 1.0, 'Balanced loss', transform=ax_m.get_yaxis_transform(),
-		va='bottom', ha='left', color='gray', fontsize=font_size)
+ax_m.axhline(1.0, color='gray', linestyle='--', linewidth=1)
+ax_m.text(0.5, 1.0, 'Balanced loss', transform=ax_m.get_yaxis_transform(),
+	va='bottom', ha='left', color='gray', fontsize=font_size)
 
 fig.tight_layout()
 # plt.autoscale()
+
+ax_m.legend(frameon=False)
+fig_m.tight_layout()
 
 if Save:
 	manuscript_folder = proj_path
 	data.to_pickle(manuscript_folder + '\\manuscript_data\\dimer_loss_timeconstant_reanalysis_20261223.pkl',
 			  )
-	ax_m.legend(frameon=False)
-	fig_m.tight_layout()
-	plt.savefig(manuscript_folder + '\\manuscript_figures\\dimer_loss_timeconstant_20261223.pdf')
+	fig_m.savefig(manuscript_folder + '\\manuscript_figures\\dimer_loss_timeconstant_20261223.pdf')
+
+plt.show()

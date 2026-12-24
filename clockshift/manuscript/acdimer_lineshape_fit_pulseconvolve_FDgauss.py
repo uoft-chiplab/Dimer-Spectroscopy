@@ -54,8 +54,8 @@ Correlations = False
 
 # save results
 Save = False
-save_lineshape = True
-save_data = True
+save_lineshape = False
+save_data = False
 # determines whether convolved lineshape fit to data has offset parameter
 fitWithOffset = False
 # select spin states to analyze

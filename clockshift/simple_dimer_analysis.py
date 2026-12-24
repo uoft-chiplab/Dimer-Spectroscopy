@@ -26,6 +26,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import pickle as pkl
 
+# This turns on (True) and off (False) saving the data/plots
+Save = False
+
 # select spin state simaging for analysis
 state_selection = '97'
 
@@ -461,8 +464,9 @@ for i, filename in enumerate(files):
 	results_list.append(results)
 	
 	# dump results into pickle
-	with open(pkl_file, 'wb') as f:
-	        pkl.dump(results_list, f)
+	if Save:
+		with open(pkl_file, 'wb') as f:
+			pkl.dump(results_list, f)
 		
 ###############################
 ###### Summary Plotting #######

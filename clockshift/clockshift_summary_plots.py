@@ -26,6 +26,9 @@ from library import styles, plt_settings
 pd.set_option('display.max_columns', None)
 pd.set_option('display.width', 9999)
 
+# This turns on (True) and off (False) saving the data/plots
+Save = False
+
 # save files 
 files = [
 # 		'HFT_analysis_results.xlsx',
@@ -154,11 +157,13 @@ plt.show()
 timestr = time.strftime("%Y%m%d-%H%M%S")
 summary_plots_folder = "summary_plots"
 summaryfig_path = os.path.join(proj_path, summary_plots_folder)
-os.makedirs(summaryfig_path, exist_ok=True)
+if Save:
+	os.makedirs(summaryfig_path, exist_ok=True)
 
 summaryfig_name = timestr = time.strftime("%Y%m%d-%H%M%S")+'summary.png'
 summaryfig_path = os.path.join(summaryfig_path, summaryfig_name)
-fig.savefig(summaryfig_path)
+if Save:
+	fig.savefig(summaryfig_path)
 
 # fig1, ax1 = plt.subplots()
 

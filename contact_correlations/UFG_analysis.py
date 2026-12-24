@@ -16,6 +16,9 @@ from scipy.integrate import quad, tplquad
 from scipy.optimize import root_scalar
 import pickle
 import os
+import sys
+# shared modules are in the repo root
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import plt_settings, tint_shade_color, tintshade, pi, mK, hbar
 from contact_correlations.contact_tabulated import ContactInterpolation
 from contact_correlations.baryrat import BarycentricRational
@@ -457,6 +460,8 @@ plt.rcParams.update(plt_settings)
 
 ### Uniform Density System 
 if __name__ == "__main__":
+	# This turns on (True) and off (False) saving the plots
+	Save = False
 	titlebulk = 'Uniform Density Gas'
 	
 	Thetas = [0.25, 0.37, 0.58, 1.00]
@@ -635,7 +640,9 @@ if __name__ == "__main__":
 	the_table.auto_set_font_size(False)
 	the_table.set_fontsize(10)
 	the_table.scale(1,1.5)
-	fig.savefig(os.path.join(proj_path,"figures/uniform_density_plots.pdf"))
+	if Save:
+		os.makedirs(os.path.join(proj_path, "figures"), exist_ok=True)
+		fig.savefig(os.path.join(proj_path,"figures/uniform_density_plots.pdf"))
 	plt.tight_layout()
 	plt.show()
 

@@ -22,7 +22,7 @@ from plot_settings import  paper_settings, generate_plt_styles
 colors = ['#c70808','#66a61e','#000000','#1c89cb','#4b13b4']
 
 styles = generate_plt_styles(colors, ts=0.6)
-Save = True
+Save = False
 # ### plot settings
 plt.rcdefaults()
 plt.rcParams.update(paper_settings) # from library.py
@@ -329,8 +329,9 @@ df = pd.DataFrame(sqw_dict)
 df_t = pd.DataFrame(T_dict)
 
 # Save to Excel file
-df.to_excel('sqw_theory_line.xlsx', index=False)
-df_t.to_excel('t_matrix_theory_line.xlsx', index=False)
+if Save:
+    df.to_excel('sqw_theory_line.xlsx', index=False)
+    df_t.to_excel('t_matrix_theory_line.xlsx', index=False)
 
 # Plot 3a, 3b, 3c: stacked in column 3
 ax3a = fig.add_subplot(gs[0, 2])

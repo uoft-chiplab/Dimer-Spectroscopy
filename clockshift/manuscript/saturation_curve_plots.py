@@ -17,6 +17,9 @@ import os
 
 data_path = 'clockshift/rf_saturation_analysis/saturation_data'
 
+# This turns on (True) and off (False) saving the data/plots
+Save = False
+
 ### Fit functions
 def Linear(x,m,b):
 	return m*x + b
@@ -155,5 +158,6 @@ for n, ax in enumerate(axs):
 plt.subplots_adjust(top=0.9)
 # fig.tight_layout()
 	
-plt.savefig("clockshift/manuscript/manuscript_figures/dimer_and_HFT_saturation_curves.pdf")
+if Save:
+	plt.savefig("clockshift/manuscript/manuscript_figures/dimer_and_HFT_saturation_curves.pdf")
 plt.show()

@@ -27,7 +27,7 @@ def expdecay(t, A, tau, C):
 def decay_from_one(t, tau):
 	return np.exp(-t/np.abs(tau))
 
-Save = True
+Save = False
 
 # create file names
 filenames = ['2024-11-21_H_e.dat',
@@ -58,8 +58,7 @@ subplotlabel_font = 10
 
 fig, axes = plt.subplots(1,1, figsize=(fig_width, 7/10*fig_width))
 # axs = axes.flatten()
-if Save:
-	fig_m, ax_m = plt.subplots(figsize=(fig_width, 3/5*fig_width))
+fig_m, ax_m = plt.subplots(figsize=(fig_width, 3/5*fig_width))
 
 # loop over files
 for j, file in enumerate(filenames):
@@ -125,12 +124,11 @@ for j, file in enumerate(filenames):
 		y = data[yname]
 		yerr = data['em_' + yname]
 		ax.errorbar(x, y, yerr=yerr, label=label, **sty)
-		if Save:
-			if yname=='loss_b/loss_a':
-				ax_m.set(xlabel=r'Wait Time [ms]', ylabel=r'Loss Ratio $\delta N_2/\delta N_1$')
-				y=data[yname]
-				yerr=data['em_' + yname]
-				ax_m.errorbar(x, y, yerr=yerr, label=label, **sty)
+		if yname=='loss_b/loss_a':
+			ax_m.set(xlabel=r'Wait Time [ms]', ylabel=r'Loss Ratio $\delta N_2/\delta N_1$')
+			y=data[yname]
+			yerr=data['em_' + yname]
+			ax_m.errorbar(x, y, yerr=yerr, label=label, **sty)
 
 	# for loss_b/loss_a
 	popt, pcov = curve_fit(expdecay, x, y, sigma=yerr)
@@ -159,9 +157,8 @@ for j, file in enumerate(filenames):
 	tt = np.linspace(x.min(), xmax, 100)
 	ax.plot(tt, expdecay(tt, *popt), color=colors[j], 
 		 linestyle=linestyles[j], label=tau_print)
-	if Save:
-		ax_m.plot(tt, expdecay(tt, *popt), #label=tau_print, 
-			color=colors[j], linestyle=linestyles[j])
+	ax_m.plot(tt, expdecay(tt, *popt), #label=tau_print, 
+		color=colors[j], linestyle=linestyles[j])
 	
 # out of loop, final plot options 
 # for ax in ax:
@@ -172,11 +169,14 @@ fig.tight_layout()
 
 
 
+ax_m.legend(frameon=False)
+fig_m.tight_layout()
+
 if Save:
 	manuscript_folder = proj_path + '\\'
 	os.makedirs(manuscript_folder + 'manuscript_figures', exist_ok=True)
 	data.to_pickle(manuscript_folder + 'manuscript_data\\dimer_loss_timeconstant.pkl',
 			  )
-	ax_m.legend(frameon=False)
-	fig_m.tight_layout()
-	plt.savefig(manuscript_folder + 'manuscript_figures\\dimer_loss_timeconstant.pdf')
+	fig_m.savefig(manuscript_folder + 'manuscript_figures\\dimer_loss_timeconstant.pdf')
+
+plt.show()

@@ -27,7 +27,7 @@ root = os.path.dirname(proj_path)
 
 # plot error bands for saturation curves
 fill_between = True
-save = True
+save = False
 
 pkl_file = os.path.join(data_path, "weakly-int_saturation_curves.pkl")
 

@@ -713,8 +713,9 @@ for filename in files:
 	results_list.append(results)
 	
 	# dump results into pickle
-	with open(pkl_file, 'wb') as f:
-	        pkl.dump(results_list, f)
+	if Save:
+		with open(pkl_file, 'wb') as f:
+			pkl.dump(results_list, f)
 		
 ###############################
 ###### Summary Plotting #######

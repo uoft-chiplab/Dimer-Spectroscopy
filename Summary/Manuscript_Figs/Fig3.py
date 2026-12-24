@@ -44,6 +44,8 @@ colors = ['#1b9e77','#d95f02','#7570b3','#e7298a','#66a61e']
 styles = generate_plt_styles(colors, ts=0.6)
 
 ### Script options
+# This turns on (True) and off (False) saving the data/plots
+Save = False
 Talk = False
 Plot_HFT_Data = True
 
@@ -827,8 +829,9 @@ for filename in files:
 	results_list.append(results)
 	
 	# dump results into pickle
-	with open(pkl_file, 'wb') as f:
-	        pkl.dump(results_list, f)
+	if Save:
+		with open(pkl_file, 'wb') as f:
+			pkl.dump(results_list, f)
 			
 ###############################
 ###### Systematic Errors ######

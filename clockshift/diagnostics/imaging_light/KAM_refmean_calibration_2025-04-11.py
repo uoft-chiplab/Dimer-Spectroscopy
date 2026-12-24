@@ -15,6 +15,9 @@ from library import styles, colors
 from scipy.optimize import curve_fit
 import matplotlib.pyplot as plt
 
+# This turns on (True) and off (False) saving the data/plots
+Save = False
+
 subtract_dark_image = False
 
 def sigmoid(x, A, B, C):
@@ -115,7 +118,8 @@ max_time = 0.09
 KAMs = refmean_to_KAM(max(fp)*times/max_time)
 
 scanlist = np.array([times, KAMs]).transpose()
-np.savetxt("scanlist times KAMs.txt", scanlist, delimiter=',', fmt='%f')
+if Save:
+	np.savetxt("scanlist times KAMs.txt", scanlist, delimiter=',', fmt='%f')
 
 ax = axs[3]
 ax.plot(times, KAMs, **styles[0])

@@ -38,7 +38,7 @@ def spin_map(spin):
 # 		"2024-10-07_C_e.dat",
 # 		"2024-06-12_S_e.dat"]
 
-Save_df = True
+Save_df = False
 
 files = ["2024-10-30_D_e.dat",
 		 "2024-10-30_B_e.dat",

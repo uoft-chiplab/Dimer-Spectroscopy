@@ -61,7 +61,7 @@ plt.rcParams.update({
 })
 
 # options
-Save = True
+Save = False
 Show = True
 
 # choose plot

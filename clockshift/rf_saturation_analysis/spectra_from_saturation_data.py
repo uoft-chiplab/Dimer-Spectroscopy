@@ -51,7 +51,7 @@ pd.set_option('display.max_columns', None)
 pd.set_option('display.width', 9999)
 
 debug = True
-Save=True
+Save=False
 # save files 
 files = [
 		 'HFT_saturation_curves.pkl', 

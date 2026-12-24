@@ -28,7 +28,7 @@ from scipy.interpolate import interp1d
 from library import pi, h
 
 plot_convs=False
-save_pickle=True
+save_pickle=False
 load_pickle=False
 
 pickle_file = "./clockshift/convolutions_EFs_640us.pkl"

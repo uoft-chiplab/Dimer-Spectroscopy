@@ -29,7 +29,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgb
 
-Save = True
+Save = False
 
 ### analysis options
 # These runs have no VVA=0 shots, so bg shots are selected from the scanned variable.

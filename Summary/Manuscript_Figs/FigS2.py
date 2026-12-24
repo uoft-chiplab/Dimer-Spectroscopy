@@ -26,6 +26,9 @@ import pandas as pd
 
 dimer_data_path = os.path.join(analysis_dir, 'clockshift\\rf_saturation_analysis\\saturation_data')
 
+# This turns on (True) and off (False) saving the data/plots
+Save = False
+
 ### Fit functions
 def Linear(x,m,b):
 	return m*x + b
@@ -177,8 +180,9 @@ for i, ToTF in enumerate(ToTFs):
 
 pklpath = os.path.join(data_path,"saturation_plot_data.pkl")
 
-with open(pklpath, "wb") as f:
-	pkl.dump(plot_data, f)	
+if Save:
+	with open(pklpath, "wb") as f:
+		pkl.dump(plot_data, f)	
 
 colors_list = colors
 # Save only what you need to rebuild sm
@@ -190,8 +194,9 @@ sm_config = {
 
 pklsmpath = os.path.join(data_path,"sm_config.pkl")
 
-with open(pklsmpath, "wb") as f:
-    pkl.dump(sm_config, f)
+if Save:
+	with open(pklsmpath, "wb") as f:
+		pkl.dump(sm_config, f)
 cmap = mcolors.LinearSegmentedColormap.from_list('my_cmap', colors)
 norm = mcolors.Normalize(min(ToTFs), max(ToTFs))
 sm = matplotlib.cm.ScalarMappable(cmap=cmap, norm=norm)
