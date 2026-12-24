@@ -485,7 +485,7 @@ for i, file in enumerate(files):
 			
 			
 			
-			save_path = '\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\manuscript_data\\'
+			save_path = parent_dir + '\\clockshift\\manuscript\\manuscript_data\\'
 			fit = {'xs':xs,'ys':ys}
 			
 			avg_df.to_pickle(save_path + file + '.pkl')

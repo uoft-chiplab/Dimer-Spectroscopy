@@ -6,6 +6,10 @@ Created on Fri Apr 18 12:28:34 2025
 """
 import numpy as np
 import matplotlib.pyplot as plt
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import styles, colors
 from scipy.optimize import curve_fit
 

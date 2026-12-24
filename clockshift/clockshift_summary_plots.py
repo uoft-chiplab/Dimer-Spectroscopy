@@ -10,12 +10,17 @@ proj_path = os.path.dirname(os.path.realpath(__file__))
 root = os.path.dirname(proj_path)
 data_path = os.path.join(proj_path, 'data')
 figfolder_path = os.path.join(proj_path, 'figures')
+results_path = os.path.join(proj_path, 'analysis_results')
 
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 import time
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import styles, plt_settings
 
 pd.set_option('display.max_columns', None)
@@ -36,7 +41,7 @@ files = [
 # 	savefile = os.path.join(proj_path, file)
 # 	df = pd.read_excel(savefile, index_col=0, engine='openpyxl').reset_index()
 	
-full_df = pd.concat((pd.read_excel(os.path.join(proj_path,f), engine='openpyxl') \
+full_df = pd.concat((pd.read_excel(os.path.join(results_path,f), engine='openpyxl') \
 					for f in files))
 	
 Runs = ['2024-09-12_E_e.dat', '2024-09-18_F_e.dat', '2024-09-23_H_e.dat',

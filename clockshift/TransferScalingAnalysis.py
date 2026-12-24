@@ -9,6 +9,10 @@ to study the scaling of resonant transfer from interacting ab to ac dimer
 and ac free, respectively.
 
 """
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data_class import Data
 from scipy.optimize import curve_fit
 from library import plt_settings, markers, tint_shade_color, tintshade

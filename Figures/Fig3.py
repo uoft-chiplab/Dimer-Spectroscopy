@@ -8,6 +8,9 @@ Produces the current Fig. 3 in the clockshift manuscript.
 """
 from scipy.constants import pi, hbar, h
 from plot_settings import paper_settings, generate_plt_styles, bin_data
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) # repo root
 from Summary.General.contact_interpolation import contact_interpolation as C_interp
 from Summary.General.library import uatom, a0, mK
 import numpy as np

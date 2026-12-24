@@ -4,6 +4,10 @@ Created on Fri Sep 20 09:14:52 2024
 
 @author: coldatoms
 """
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from library import *
 import numpy as np 
 import matplotlib.pyplot as plt

@@ -8,13 +8,11 @@ Script to analyze a+b+c loss rates after jumping to 209 G
 
 # paths
 import os
-# THIS MIGHT BE COMPUTER SPECIFIC
-analysis_path = '\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis'
+analysis_path = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))) # repo root
 
 import sys
-for path in analysis_path:
-	if path not in sys.path:
-		sys.path.append(path)
+if analysis_path not in sys.path:
+	sys.path.append(analysis_path)
 data_path = analysis_path + '\\clockshift\\data\\ac_loss'
 from library import pi, h, hbar, mK, a0, plt_settings, styles, colors
 from data_helper import remove_indices_formatter

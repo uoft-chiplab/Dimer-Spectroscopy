@@ -10,8 +10,8 @@ import sys
 # this is a hack to access modules in the parent directory
 # Get the current script's directory
 current_dir = os.path.dirname(os.path.abspath(__file__))
-# Get the parent directory by going one level up
-parent_dir = os.path.dirname(current_dir)
+# Get the repo root by going two levels up
+parent_dir = os.path.dirname(os.path.dirname(current_dir))
 # Add the parent directory to sys.path
 if parent_dir not in sys.path:
 	sys.path.append(parent_dir)
@@ -33,8 +33,8 @@ import json
 
 ## paths
 proj_path = os.path.dirname(os.path.realpath(__file__))
-data_path = os.path.join(proj_path, "data")
 root = os.path.dirname(proj_path)
+data_path = os.path.join(root, "data")
 figfolder_path = os.path.join(proj_path, 'figures')
 
 # bootstrap iterations
@@ -63,11 +63,11 @@ spins = ['c5','c9','sum95']
 spin = spins[0]
 
 ### save file name
-savefile = os.path.join(proj_path, '/acdimer_lineshape_results_' + spin + '.xlsx')
+savefile = os.path.join(proj_path, 'acdimer_lineshape_results_' + spin + '.xlsx')
 
 ### metadata
 metadata_filename = 'dimer_metadata_file.xlsx'
-metadata_file = os.path.join(proj_path, metadata_filename)
+metadata_file = os.path.join(root, metadata_filename)
 metadata = pd.read_excel(metadata_file)
 
 # if no filename selected, code will run over all files described in metadata (TO DO)
@@ -169,7 +169,7 @@ for filename in filenames:
 		# TRF = trf*1e6
 		# EFconv = 14
 		# lineshape = df_ls.loc[(df_ls['TTF']==TTF) & (df_ls['TRF']==TRF) & (df_ls['EF']==EFconv)]['LS'].values[0]
-		with open('\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\lineshape_0p4EF.json','r') as f:
+		with open(os.path.join(proj_path, 'lineshape_0p4EF.json'),'r') as f:
 			data = json.load(f)
 			x_load = np.array(data['x'])
 			y_load = np.array(data['y'])
@@ -684,7 +684,7 @@ for filename in filenames:
 			fig.savefig(os.path.join(figpath, figname))	
 
 	if save_data:
-		manuscript_data = '\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\manuscript_data'
+		manuscript_data = os.path.join(proj_path, 'manuscript_data')
 		savefile = os.path.join(manuscript_data, filename+ '_avgdata.xlsx')
 		run.avg_data.to_excel(savefile, index=False)
 		def sinc2_nobg_10us(x, A, x0):

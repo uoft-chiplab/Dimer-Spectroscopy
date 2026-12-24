@@ -7,6 +7,10 @@ Created on Thu Nov 14 11:11:38 2024
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import colors
 from cycler import Cycler
 

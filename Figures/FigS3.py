@@ -40,27 +40,27 @@ labels = ['209 G pol b to c',
 		  '209 G mix b to c',
 		  '202p14 G mix b to c']
 
-files = ['data/FigS3/2025-07-16_I_e.dat', # 209 G pol b's into c's
-		 'data/FigS3/2025-07-18_I_e.dat', # 209 G ab spin mix into c's, only diff 07-16_J is date taken
-		 'data/FigS3/2025-07-18_H_e.dat']# 202.14 G ab spin mix into C's but fr this time,
+files = ['Figures/data/FigS3/2025-07-16_I_e.dat', # 209 G pol b's into c's
+		 'Figures/data/FigS3/2025-07-18_I_e.dat', # 209 G ab spin mix into c's, only diff 07-16_J is date taken
+		 'Figures/data/FigS3/2025-07-18_H_e.dat']# 202.14 G ab spin mix into C's but fr this time,
 		
 
 pulse_freqs = [48.369,
 			   48.369,
 			   47.2227,]
 
-file_path = 'data/FigS3/phaseofreq_to_Vpp_VVA_2p3_square.txt'
+file_path = 'Figures/data/FigS3/phaseofreq_to_Vpp_VVA_2p3_square.txt'
 cal = pd.read_csv(file_path, sep='\t', skiprows=2, names=[ 'Freq','Vpp'])
 # normalize by 47 MHz value
 cal['relVpp'] = cal['Vpp']/cal.loc[cal['Freq'] == 47]['Vpp'].values[0]
 calInterpFreq = lambda x: np.interp(x, cal['Freq'], cal['relVpp'])
 
-file_path = 'data/FigS3/VVAtoVpp_47MHz_squarePhaseO_4GSps_scope.txt'
+file_path = 'Figures/data/FigS3/VVAtoVpp_47MHz_squarePhaseO_4GSps_scope.txt'
 cal_VVA_PO = pd.read_csv(file_path, sep='\t', skiprows=1, names=['VVA','Vpp'])
 cal_x_PO, cal_y_PO = cal_VVA_PO['VVA'], cal_VVA_PO['Vpp']
 calInterpVVA_PO = lambda x: np.interp(x, cal_x_PO, cal_y_PO)
 
-file_path = 'data/FigS3/VVAtoVppMicro_43MHz.txt'
+file_path = 'Figures/data/FigS3/VVAtoVppMicro_43MHz.txt'
 cal_VVA_MO = pd.read_csv(file_path, sep='\t', skiprows=1, names=['VVA','Vpp'])
 cal_x_MO, cal_y_MO = cal_VVA_MO['VVA'], cal_VVA_MO['Vpp']
 calInterpVVA_MO = lambda x: np.interp(x, cal_x_MO, cal_y_MO)

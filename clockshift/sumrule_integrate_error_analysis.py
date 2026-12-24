@@ -6,6 +6,10 @@ Loads .dat with contact HFT scan and computes scaled transfer. Plots. Also
 computes the sumrule.
 """
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import pi, h, plt_settings, GammaTilde
 from data_class import Data
 import numpy as np

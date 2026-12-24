@@ -15,7 +15,7 @@ if parent_dir not in sys.path:
 	sys.path.append(parent_dir)
 proj_path = os.path.dirname(os.path.realpath(__file__))
 root = os.path.dirname(proj_path)
-data_path = os.path.join(proj_path, 'saturation_data')
+data_path = os.path.join(proj_path, 'rf_saturation_analysis', 'saturation_data')
 figfolder_path = os.path.join(proj_path, 'figures')
 
 import pandas as pd

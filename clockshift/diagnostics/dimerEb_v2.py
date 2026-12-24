@@ -22,7 +22,7 @@ parent_dir = os.path.dirname(os.path.dirname(current_dir))
 if parent_dir not in sys.path:
 	sys.path.append(parent_dir)
 
-data_path = os.path.join(parent_dir, 'analysis\\clockshift\\data\\Eb_measurements')
+data_path = os.path.join(parent_dir, 'clockshift\\data\\Eb_measurements')
 
 from library import pi, h, hbar, mK, a0, plt_settings, styles, colors, FreqMHz
 from data_helper import remove_indices_formatter
@@ -287,7 +287,7 @@ ax.errorbar(results_df['B'], results_df['rsc_amp'], yerr=results_df['e_rsc_amp']
 left, bottom, width, height = [0.62, 0.20, 0.30, 0.28]
 ax_in = fig.add_axes([left, bottom, width, height])
 # test: get a long pulse 202.1 G measurement
-path = '\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\manuscript_data'
+path = os.path.join(parent_dir, 'clockshift\\manuscript\\manuscript_data')
 file = '2025-03-19_G_e_pulsetime=0.64.dat.pkl'
 test_df = pd.read_pickle(os.path.join(path, file))
 

@@ -5,6 +5,10 @@
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data_class import Data
 from fit_functions import Gaussian
 from scipy.optimize import curve_fit

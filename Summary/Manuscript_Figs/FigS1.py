@@ -15,6 +15,8 @@ general_files_path = os.path.join(parent_dir, 'General')
 # Add the parent directory to sys.path
 if general_files_path not in sys.path:
 	sys.path.append(general_files_path)
+# plot_settings.py is in Figures/
+sys.path.append(os.path.join(os.path.dirname(parent_dir), 'Figures'))
 from library import h, hbar, a0
 from plot_settings import  paper_settings, generate_plt_styles
 colors = ['#c70808','#66a61e','#000000','#1c89cb','#4b13b4']
@@ -249,7 +251,7 @@ kappa_Quartic = [myaS * poleQuartic(r * myaS, myaS) for r in reOveraS_vals]
 # CCC line
 re_ratio = 105 / 221.5
 
-data_CCC = pd.read_csv('E:\\Analysis Scripts\\analysis\\clockshift\\manuscript\\manuscript_data\\ac_s_Eb_vs_B_220-225G.dat',
+data_CCC = pd.read_csv(os.path.join(current_dir, 'manuscript_data', 'ac_s_Eb_vs_B_220-225G.dat'),
                        delimiter='\s', header=None)
 data_CCC.columns = ['B', 'E_MHz']
 data_CCC['E_J'] = data_CCC['E_MHz']*1e6 *  6.62607015e-34 
@@ -375,8 +377,6 @@ for i, ax in enumerate(axes):
         ha='right'
     )
 
-output_dir = os.path.join(proj_path, '\manuscript\manuscript_figures')
-os.makedirs(output_dir, exist_ok=True)
 fig.tight_layout()
 
 # Now save the figure

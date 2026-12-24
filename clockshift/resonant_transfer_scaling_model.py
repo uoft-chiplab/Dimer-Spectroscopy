@@ -10,6 +10,10 @@ HFT scans for use in rescaling transfer near free-to-free feature
 
 import numpy as np
 import matplotlib.pyplot as plt
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data_class import Data
 from scipy.optimize import curve_fit
 from library import plt_settings, styles, pi, colors

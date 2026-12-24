@@ -9,6 +9,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data_class import Data
 from scipy.optimize import curve_fit
 from library import colors, markers, tintshade, tint_shade_color, plt_settings
@@ -23,7 +27,7 @@ data_path = os.path.join(proj_path, 'data')
 data_file = os.path.join(data_path, 'VVAtoVpp_square_43p2MHz.txt')
 
 
-data_path = os.path.join(proj_path, 'saturation_data')
+data_path = os.path.join(proj_path, 'rf_saturation_analysis', 'saturation_data')
 
 # load data, plot
 cal = pd.read_csv(data_file, sep='\t', skiprows=1, names=['VVA','Vpp'])

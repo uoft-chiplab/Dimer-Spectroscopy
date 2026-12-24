@@ -7,13 +7,12 @@ Created on Fri Nov  8 19:04:10 2024
 # paths
 import os
 import sys
-sys.path.insert(0, 'E:\\Analysis Scripts\\analysis')
 proj_path = os.path.dirname(os.path.realpath(__file__))
 root = os.path.dirname(proj_path)
-if root not in sys.path:
-	sys.path.insert(0, root)
+if os.path.dirname(root) not in sys.path:
+	sys.path.insert(0, os.path.dirname(root)) # repo root
 	
-data_path = os.path.join(proj_path, 'manuscript_data')
+data_path = os.path.join(os.path.dirname(root), 'clockshift', 'manuscript', 'manuscript_data')
 
 from data_class import Data
 from scipy.optimize import curve_fit
@@ -174,7 +173,8 @@ fig.tight_layout()
 
 
 if Save:
-	manuscript_folder = '\\\\unobtainium\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\'
+	manuscript_folder = proj_path + '\\'
+	os.makedirs(manuscript_folder + 'manuscript_figures', exist_ok=True)
 	data.to_pickle(manuscript_folder + 'manuscript_data\\dimer_loss_timeconstant.pkl',
 			  )
 	ax_m.legend(frameon=False)

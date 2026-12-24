@@ -8,8 +8,12 @@ Analysis script for triple shot scans: HFT, dimer, bg
 import os
 proj_path = os.path.dirname(os.path.realpath(__file__))
 root = os.path.dirname(proj_path)
-data_path = os.path.join(proj_path, 'data/full_spectrum')
+data_path = os.path.join(proj_path, 'data')
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import pi, h, hbar, mK, a0, plt_settings, styles, colors
 from data_class import Data
 from rfcalibrations.Vpp_from_VVAfreq import Vpp_from_VVAfreq

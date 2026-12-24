@@ -4,6 +4,10 @@
 @author: Chip Lab
 
 """
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data_class import Data
 from scipy.optimize import curve_fit
 from library import plt_settings, pi, styles, colors
@@ -20,7 +24,7 @@ colors = colors + colors
 
 # paths
 proj_path = os.path.dirname(os.path.realpath(__file__))
-data_path = os.path.join(proj_path, 'saturation_data')
+data_path = os.path.join(proj_path, 'rf_saturation_analysis', 'saturation_data')
 root = os.path.dirname(proj_path)
 
 # plot error bands for saturation curves

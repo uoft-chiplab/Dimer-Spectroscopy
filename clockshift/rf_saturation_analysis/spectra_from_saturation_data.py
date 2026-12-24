@@ -9,8 +9,8 @@ root = os.path.dirname(proj_path)
 data_path = os.path.join(proj_path, 'saturation_data')
 figfolder_path = os.path.join(proj_path, 'figures')
 import sys
-if root not in sys.path:
-	sys.path.append(root)
+if os.path.dirname(root) not in sys.path:
+	sys.path.append(os.path.dirname(root)) # repo root
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
@@ -274,7 +274,7 @@ ax.vlines(trap_depth/EF_avg, 0, 1.0, color='k', linestyle='--')
 ax.legend()
 
 if Save:
-	df.to_csv('\\\\unobtainium\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\manuscript_data\\HFT_2MHz_spectra.csv',
+	df.to_csv(os.path.join(root, 'manuscript', 'manuscript_data', 'HFT_2MHz_spectra.csv'),
 			  )
 ###
 ###  Contact

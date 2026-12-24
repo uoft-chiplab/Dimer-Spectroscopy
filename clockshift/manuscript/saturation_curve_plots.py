@@ -6,12 +6,16 @@ Created on Wed Apr 23 08:33:01 2025
 """
 import numpy as np
 import matplotlib.pyplot as plt
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from library import paper_settings, generate_plt_styles
 import pickle as pkl
 import pandas as pd
 import os
 
-data_path = 'clockshift/saturation_data'
+data_path = 'clockshift/rf_saturation_analysis/saturation_data'
 
 ### Fit functions
 def Linear(x,m,b):

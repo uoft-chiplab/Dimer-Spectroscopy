@@ -12,6 +12,10 @@ proj_path = os.path.dirname(os.path.realpath(__file__))
 root = os.path.dirname(proj_path)
 data_path = os.path.join(proj_path, 'data')
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import pi, h, hbar, mK, a0, paper_settings, generate_plt_styles
 from data_helper import remove_indices_formatter
 from save_df_to_xlsx import save_df_row_to_xlsx

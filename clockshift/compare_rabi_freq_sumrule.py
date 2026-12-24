@@ -5,6 +5,10 @@ Created on Mon Apr 28 10:23:06 2025
 @author: Chip Lab
 """
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import styles, pi, colors
 from data_class import Data
 

@@ -23,6 +23,8 @@ parent_dir = os.path.dirname(current_dir)
 general_files_path = os.path.join(parent_dir, 'General')
 if general_files_path not in sys.path:
 	sys.path.append(general_files_path)
+# plot_settings.py is in Figures/
+sys.path.append(os.path.join(os.path.dirname(parent_dir), 'Figures'))
 
 from plot_settings import *
 plt.rcParams.update(paper_settings)

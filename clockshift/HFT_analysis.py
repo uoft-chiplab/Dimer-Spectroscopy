@@ -17,6 +17,10 @@ root = os.path.dirname(proj_path)
 data_path = os.path.join(proj_path, 'data')
 figfolder_path = os.path.join(proj_path, 'figures')
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from library import pi, h, hbar, mK, a0, plt_settings, GammaTilde, chi_sq, \
 	styles, colors, dark_colors
 from data_helper import check_for_col_name, bg_freq_formatter, remove_indices_formatter

@@ -15,6 +15,9 @@ data_path = os.path.join(parent_dir, 'Data')
 general_files_path = os.path.join(parent_dir, 'General')
 if general_files_path not in sys.path:
 	sys.path.append(general_files_path)
+# General/data_class.py imports from Figures/, and plot_settings.py is in there
+sys.path.append(os.path.dirname(parent_dir)) # repo root
+sys.path.append(os.path.join(os.path.dirname(parent_dir), 'Figures'))
 from library import pi, h, hbar, mK, a0
 from plot_settings import paper_settings, generate_plt_styles
 from data_helper import remove_indices_formatter

@@ -16,6 +16,9 @@ general_files_path = os.path.join(parent_dir, 'General')
 # Add the parent directory to sys.path
 if general_files_path not in sys.path:
 	sys.path.append(general_files_path)
+# General/data_class.py imports from Figures/, and plot_settings.py is in there
+sys.path.append(os.path.dirname(parent_dir)) # repo root
+sys.path.append(os.path.join(os.path.dirname(parent_dir), 'Figures'))
 
 #files from General folder
 from library import GammaTilde, pi, h
@@ -161,7 +164,7 @@ for filename in filenames:
 	load_lineshape = False
 	Vppscope = metadf['Vpp'][0]
 	### save file name
-	savefile = os.path.join(proj_path, '/acdimer_lineshape_results_' + spin + '_' + filename + '_.xlsx')
+	savefile = os.path.join(proj_path, 'acdimer_lineshape_results_' + spin + '_' + filename + '_.xlsx')
 	
 	if load_lineshape:
 		# df_ls = pd.read_pickle(os.path.join(proj_path, 'convolutions_EFs_640us.pkl'))
@@ -171,7 +174,7 @@ for filename in filenames:
 		# TRF = trf*1e6
 		# EFconv = 14
 		# lineshape = df_ls.loc[(df_ls['TTF']==TTF) & (df_ls['TRF']==TRF) & (df_ls['EF']==EFconv)]['LS'].values[0]
-		with open('\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\lineshape_0p4EF.json','r') as f:
+		with open(os.path.join(os.path.dirname(root), 'clockshift', 'manuscript', 'lineshape_0p4EF.json'),'r') as f:
 			data = json.load(f)
 			x_load = np.array(data['x'])
 			y_load = np.array(data['y'])
@@ -500,7 +503,7 @@ for filename in filenames:
 			fig.savefig(os.path.join(figpath, figname))	
 
 	if save_data:
-		manuscript_data = '\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis\\clockshift\\manuscript\\manuscript_data'
+		manuscript_data = os.path.join(root, 'Manuscript_Figs', 'manuscript_data')
 		savefile = os.path.join(manuscript_data, filename+ '_avgdata.xlsx')
 		run.avg_data.to_excel(savefile, index=False)
 		def sinc2_nobg_10us(x, A, x0):

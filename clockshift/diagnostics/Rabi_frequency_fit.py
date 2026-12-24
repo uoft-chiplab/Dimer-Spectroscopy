@@ -6,6 +6,10 @@ Analyze Rabi oscillation data to determine Rabi frequency, and check
 residuals for saturation effects.
 """
 
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from library import styles, colors
 import numpy as np
 import matplotlib.pyplot as plt

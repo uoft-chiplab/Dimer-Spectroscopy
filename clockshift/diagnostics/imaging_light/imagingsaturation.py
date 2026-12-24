@@ -3,8 +3,7 @@ import os
 
 import sys
 
-#analysis_path = 'E:\\Analysis Scripts\\analysis'
-analysis_path = '\\\\UNOBTAINIUM\\E_Carmen_Santiago\\Analysis Scripts\\analysis'
+analysis_path = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))) # repo root
 if analysis_path not in sys.path:
     sys.path.append(analysis_path)
 data_path = analysis_path + '\\clockshift\\data\\imaging_saturation'

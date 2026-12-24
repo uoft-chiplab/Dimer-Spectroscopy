@@ -6,6 +6,10 @@ Created on Fri Apr 11 15:14:49 2025
 """
 
 import numpy as np
+# shared modules are in the repo root
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 from data_class import Data
 from library import styles, colors
 import matplotlib.pyplot as plt

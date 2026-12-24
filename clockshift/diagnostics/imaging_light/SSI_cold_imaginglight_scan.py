@@ -6,9 +6,9 @@ Created on Fri Apr 11 15:14:49 2025
 """
 import os 
 import sys
-parentdir = os.path.dirname(__file__)
+parentdir = os.path.dirname(os.path.abspath(__file__))
 backonedir = os.path.dirname(parentdir)
-onemore = os.path.dirname(backonedir)
+onemore = os.path.dirname(os.path.dirname(backonedir)) # repo root
 if onemore not in sys.path:
 	sys.path.append(onemore)
 import numpy as np
