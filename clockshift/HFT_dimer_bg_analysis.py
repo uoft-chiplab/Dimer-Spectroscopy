@@ -7,15 +7,14 @@ Produces the current Fig. 3 in the clockshift manuscript.
 """
 
 # paths
+import sys
 import os
 proj_path = os.path.dirname(os.path.realpath(__file__))
 root = os.path.dirname(proj_path)
 data_path = os.path.join(proj_path, 'data')
-
-# shared modules are in the repo root
-import os
-import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if root not in sys.path:
+	sys.path.append(root)
+import inspect
 from library import pi, h, hbar, mK, a0, paper_settings, generate_plt_styles
 from data_helper import remove_indices_formatter
 from save_df_to_xlsx import save_df_row_to_xlsx
@@ -23,14 +22,22 @@ from data_class import Data
 from rfcalibrations.Vpp_from_VVAfreq import Vpp_from_VVAfreq
 from clockshift.MonteCarloSpectraIntegration import MonteCarlo_estimate_std_from_function, \
 								Multivariate_MonteCarlo_estimate_std_from_function
+fullroot = os.path.dirname(root)
+contactcorrroot = os.path.join(fullroot, 'Fast-Modulation-Contact-Correlation-Project')
+contactcorrfolder = os.path.join(contactcorrroot, 'contact_correlations')
 from contact_correlations.UFG_analysis import calc_contact
 from contact_correlations.contact_interpolation import contact_interpolation as C_interp
 from scipy.optimize import curve_fit
 from warnings import catch_warnings, simplefilter
 
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FixedLocator, FuncFormatter
+import matplotlib.ticker as mticker
+from matplotlib import colors as colorsmpl
+import matplotlib.cm as cm
 import pickle as pkl
 
 from warnings import filterwarnings	
@@ -45,14 +52,14 @@ styles = generate_plt_styles(colors, ts=0.6)
 
 ### Script options
 Talk = False
-Reevaluate = False
+Reevaluate = True
 Reevaluate_last_only = False
 Calc_CTheory_std = False
 Plot_HFT_Data = True
 
 # This turns on (True) and off (False) saving the data/plots 
 Save = False
-Tabulate_Results = True # tabulate final results only; for plotting purposes
+Tabulate_Results = False # tabulate final results only; for plotting purposes
 
 ### Analysis options
 Filter_Low_Atom_Number_Shots = True
@@ -246,10 +253,11 @@ def dimer_transfer_sum_half(Rab, bg_fa, bg_fb):
 
 # sinc^2 dimer lineshape functions
 def sinc2(x, trf):
-	"""sinc^2 normalized to sinc^2(0) = 1"""
 	t = x*trf
 	return np.piecewise(t, [t==0, t!=0], [lambda t: 1, 
 					   lambda t: (np.sin(np.pi*t)/(np.pi*t))**2])
+   # KX added the 1/2 June 2025 to make the function definition more clear. 
+   # prior to this, sinc2 seems to have been previously given the input trf/2, which is confusing.
 
 def Int2DGaussian(a, sx, sy):
 	return 2*a*np.pi*sx*sy
@@ -289,14 +297,15 @@ def bin_data(x, y, yerr, nbins, xerr=None):
 ### Summary plot lists
 results_list = []
 
-try:
-	with open(pkl_file, 'rb') as f:
-	    old_results_list = pkl.load(f)
-except (OSError, IOError):
-    old_results_list = []
+if Reevaluate == False:
+	try:
+		with open(pkl_file, 'rb') as f:
+			old_results_list = pkl.load(f, encoding='latin1')
+	except (OSError, IOError):
+		old_results_list = []
 
 if Reevaluate == True:
-	if Reevaluate_last_only == True:
+	if Reevaluate_last_only == True: # this is a stupid flag
 		old_results_list = old_results_list[:-1]
 	else:
 		old_results_list = []
@@ -422,6 +431,7 @@ for filename in files:
 		
 	# compute number of total data points
 	num = len(run.data)
+	print(num/4)
 	
 	###
 	### VPP AND OMEGA RABI CALIBRATION
@@ -774,7 +784,14 @@ for filename in files:
 		
 		results['SW_'+spin] = scaledtransfer/results['trf_dimer']/results['EF']
 		results['e_SW_'+spin] = e_scaledtransfer/scaledtransfer*results['SW_'+spin]
-		
+		results['SW_alpha_'+spin] = results['transfer_'+spin] / (results['trf_dimer']/1e6)**2 / \
+			(OmegaR_dimer*1e3)**2
+		results['e_SW_alpha_' + spin] = results['e_transfer_' + spin]/results['transfer_' + spin] * results['SW_alpha_' + spin]
+		SW = results['SW_' + spin]
+		SWalpha = results['SW_alpha_' + spin]
+		print(f'SW = {SW}')
+		print(f'SW from alpha = {SWalpha}')
+		print(f'SW / SW from alpha ratio = {SW/SWalpha}')
 		results['FM_'+spin] = results['SW_'+spin] * dimer_freq/results['EF']
 		results['e_FM_'+spin] = np.abs(e_scaledtransfer/scaledtransfer*results['FM_'+spin])
 		
@@ -823,10 +840,17 @@ for filename in files:
 	for i, spin in enumerate(spins):
 		sty = styles[i]
 		yy = results['scaledtransfer_'+spin] * sinc2(xx-dimer_freq/results['EF'], 
-							results['EF']*results['trf_dimer']/2)
+							results['EF']*results['trf_dimer'])
 		ax_fit.plot(xx, yy, '--', label=spin_map(spin))
 		ax_fit.errorbar([dimer_freq/results['EF'], dimer_freq/results['EF']], 
 			  [0, scaledtransfer], yerr=e_scaledtransfer*np.array([1,1]), **sty)
+		
+		results['SW_int_' + spin] = np.trapz(yy, xx)
+		tempSW = results['SW_' + spin]
+		intSW = results['SW_int_' + spin]
+		ratSW = tempSW/intSW
+		print(f'SW = {tempSW}, SWint = {intSW}')
+		print(f'ratio = {ratSW}')
 	
 	# plot transfer for each spin
 	ax = axes[j]
@@ -918,8 +942,9 @@ for filename in files:
 	results_list.append(results)
 	
 	# dump results into pickle
-	with open(pkl_file, 'wb') as f:
-	        pkl.dump(results_list, f)
+	if Save:
+		with open(pkl_file, 'wb') as f:
+			pkl.dump(results_list, f)
 			
 ###############################
 ###### Systematic Errors ######
@@ -1049,10 +1074,11 @@ kappa = np.sqrt((Eb*h*10**6) *mK/hbar**2) # convert Eb back to kappa
 # divide I_d by a13 kF,
 not_small_kappa_correction = 1.08
 ell_d_SqW = 1/(kappa * (1 + re/a13(Bfield))) * open_channel_fraction  * not_small_kappa_correction / a0
-ell_d_SqW = 160
+ell_d_SqW = 160 # most up to date calculation
 I_d_SqW = kF * C/pi * ell_d_SqW * a0 / a13kF
 # I_d_SqW = C/a13kF * kF * 1/(pi*kappa) / (1 + re*kappa)
 I_d_ZR = C/pi * open_channel_fraction
+
 
 # compute clock shift
 #CS_d = sum_rule*-2*kappa/(pi*kF) * (1/1+re/a13(Bfield)) * C 
@@ -1065,6 +1091,7 @@ FM_d_SqW =  CS_d_SqW * sum_rule
 spin_me = 32/42 # spin matrix element
 ell_d_CCC = spin_me * 42 * pi
 I_d_CCC =  kF / a13kF / pi * ell_d_CCC * a0 * C
+just_I_d = I_d_CCC * a13kF
 CS_d_CCC = -I_d_CCC *a13kF**2 /kF**2 * kappa**2 * 2
 FM_d_CCC = CS_d_CCC * sum_rule
 
@@ -1102,8 +1129,9 @@ print(f"The constant HFT systematic error band is {HFT_error_const:.2f}")
 
 # add ToTF/C dependent factors
 HFT_error_fn_C = lambda x: np.sqrt(HFT_error_const**2+e_corr_c_interp_fn_C(x)**2)
-
 HFT_error = lambda x: np.sqrt(HFT_error_const**2+e_corr_c_interp(x)**2)
+Trange = np.linspace(df_total['ToTF'].min(), df_total['ToTF'].max(), len(df_total))
+HFT_error_const_meanT = np.mean(HFT_error(Trange))
 
 # same for dimer, but no T depedent factors
 dimer_error = np.sqrt(np.sum(np.array(dimer_systematic_factors)**2))
@@ -1119,13 +1147,15 @@ alpha = 0.3
 sty_i = 0
 
 ### intitialize plots
-fig, axs = plt.subplots(3,1, figsize=[fig_width, fig_width*7/5], height_ratios=[0.8,1.2,1.2])
+fig, axs = plt.subplots(2,1, figsize=[fig_width, fig_width*5/5], height_ratios=[0.8,0.9
+																				# ,1.2
+																				])
 axes = axs.flatten()
 
-contact_label = r"Contact  $C/N k_F$"
-spectral_weight_label = r"Spectral Weight  $I_d/k_Fa_{13}$"
-clock_shift_label = r"Clock Shift  $\tilde\Omega k_Fa_{13}$"
-temperature_label = r"Temperature  $T/T_F$"
+contact_label = r"Contact,  $C/N k_F$"
+spectral_weight_label = r"$I_d/k_Fa_{13}$"
+clock_shift_label = r"Clock Shift,  $\tilde\Omega k_Fa_{13}$"
+temperature_label = r"Temperature,  $T/T_F$"
 
 #-- spectral weight vs. C
 ax = axes[1]
@@ -1135,14 +1165,22 @@ ax.set(xlabel=contact_label, ylabel=spectral_weight_label,
 i = 0
 
 # theory curves
-ax.plot(C, I_d_ZR, 'k:')#, label='zero range')
-ax.text(0.75, 0.24, 'zero range', rotation=39, rotation_mode='anchor', size=font_size)
-ax.plot(C, I_d_SqW, '-', color=colors[sty_i], label='SqW')
-ax.fill_between(C, I_d_SqW*(1-SWvC_error(C)), I_d_SqW*(1+SWvC_error(C)), 
-				color=colors[sty_i], alpha=alpha)
-ax.plot(C, I_d_CCC, '--', color=colors[sty_i+1], label='CCC')
-
+ax.plot(C, I_d_ZR, 'k:'
+		, label='zero range'
+		)
+# ax.text(0.75, 0.24, 'zero range', rotation=46, rotation_mode='anchor', size=font_size)
+ax.plot(C, I_d_SqW, '--', color=colors[sty_i+2], label='SqW')
+# ax.fill_between(C, I_d_SqW*(1-SWvC_error(C)), I_d_SqW*(1+SWvC_error(C)), 
+# 				color=colors[sty_i], alpha=alpha)
+ax.plot(C, I_d_CCC, '-', color=colors[sty_i+3], label='CC')
+ax2 = ax.twinx()
+ax2.plot(C,just_I_d, marker='')
+ax2.set_ylabel(r'Dimer weight, $I_d$')
+ax2.set_yticks([0, 0.02, 0.04])
+ax2.set_yticklabels(['0', '0.02', '0.04'])
+ax2.set_ylim([0, 0.05])
 ax.legend(frameon=False, loc='lower right')
+
 
 if Tabulate_Results == True:
 	tab_theory = {
@@ -1162,15 +1200,17 @@ if plot_options['Binned']:
 	
 	x = df_total['C_data']
 	xerr = df_total['e_C_data']
-	y = df_total['SW_c5']/ df_total['a13kF']
+	#y = df_total['SW_c5'] / (df_total['a13kF'])
+	y = df_total['SW_c5'] / df_total['a13kF']
 	yerr = np.abs(df_total['e_SW_c5'])/ df_total['a13kF']
 	
 	popt_SW, pcov_SW = curve_fit(slope, x, y, sigma=yerr)
 	perr_SW = np.sqrt(np.diag(pcov_SW))
 	ell_d_SW_fit = popt_SW[0] * a13kF/kF/a0 *pi
 	e_ell_d_SW_fit = perr_SW[0] * a13kF/kF/a0 *pi
-	es_ell_d_SW_fit =  np.sqrt(HFT_error_const**2 + dimer_error**2) * ell_d_SW_fit
-	
+	#es_ell_d_SW_fit =  np.sqrt(HFT_error_const**2 + dimer_error**2) * ell_d_SW_fit #T-independent 
+	es_ell_d_SW_fit = np.sqrt(HFT_error_const_meanT**2 + dimer_error**2) * ell_d_SW_fit #T-dependent with mean T
+
 	print("Slope of Spectral Weight:")
 	print("fit \ell_d = {:.0f}({:.0f})({:.0f}) a_0".format(ell_d_SW_fit, 
 												e_ell_d_SW_fit, es_ell_d_SW_fit))
@@ -1180,7 +1220,15 @@ if plot_options['Binned']:
 	
 	
 	binx, biny, binyerr, binxerr = bin_data(x, y, yerr, nbins, xerr=xerr)
+	# print(biny * a13kF)
 	ax.errorbar(binx, biny, yerr=binyerr, xerr=binxerr, label='binned', **styles[sty_i])
+	# print(biny)
+	# binx, biny, binyerr, binxerr = bin_data(x, df_total['ToTF'], df_total['e_ToTF'], nbins, xerr=xerr)
+	# print(biny)
+	# binx, biny, binyerr, binxerr = bin_data(x, df_total['EF'], df_total['e_EF'], nbins, xerr=xerr)
+	# print(biny)
+	# binx, biny, binyerr, binxerr = bin_data(x, df_total['kF'], np.ones(len(df_total['kF'])), nbins, xerr=xerr)
+	# print(biny)
 	
 	if Tabulate_Results == True:
 		tab_data = {
@@ -1213,142 +1261,187 @@ if plot_options['not Binned']:
 
 
 #-- Clock Shift vs. C
-ax = axes[2]
-ax.set(xlabel=contact_label, ylabel=clock_shift_label, xlim=[0, C.max()+0.05])
+# ax = axes[2]
+# ax.set(xlabel=contact_label, ylabel=clock_shift_label, xlim=[0, C.max()+0.05])
 
-i = 0
-label = 'C ratio'
+# i = 0
+# label = 'C ratio'
 	
-# theory curve
-ax.plot(C, CS_HFT, '-', color=colors[sty_i+1], label='HFT')
-# ax.fill_between(C, FM_HFT*(1-HFT_error(C)), FM_HFT*(1+HFT_error(C)), 
-# 				color=colors[sty_i+1], alpha=alpha)
+# # theory curve
+# ax.plot(C, CS_HFT, '-', color=colors[sty_i+1], label='HFT')
+# # ax.fill_between(C, FM_HFT*(1-HFT_error(C)), FM_HFT*(1+HFT_error(C)), 
+# # 				color=colors[sty_i+1], alpha=alpha)
 
-CS_tot = CS_HFT+CS_d
-ax.plot(C, CS_HFT+CS_d, '-', color=colors[sty_i+2], label='total')
+# CS_tot = CS_HFT+CS_d
+# ax.plot(C, CS_HFT+CS_d, '-', color=colors[sty_i+2], label='total')
 
-CS_tot_err = np.sqrt((CS_d*dimer_error)**2 + (CS_HFT*HFT_error(C))**2)
-# ax.fill_between(C, FM_tot-FM_tot_err, FM_tot+FM_tot_err, 
-# 				color=colors[sty_i+2], alpha=alpha)
-# ax.plot(C, FM_d_CCC_sc, '--', color=colors[sty_i+1], label=theory_labels[2])
+# CS_tot_err = np.sqrt((CS_d*dimer_error)**2 + (CS_HFT*HFT_error(C))**2)
+# # ax.fill_between(C, FM_tot-FM_tot_err, FM_tot+FM_tot_err, 
+# # 				color=colors[sty_i+2], alpha=alpha)
+# # ax.plot(C, FM_d_CCC_sc, '--', color=colors[sty_i+1], label=theory_labels[2])
 
-ax.plot(C, CS_d, '-', color=colors[sty_i], label='dimer')
-# ax.fill_between(C, FM_d*(1-dimer_error), FM_d*(1+dimer_error), 
-# 				color=colors[sty_i], alpha=alpha)
+# ax.plot(C, CS_d, '-', color=colors[sty_i], label='dimer')
+# # ax.fill_between(C, FM_d*(1-dimer_error), FM_d*(1+dimer_error), 
+# # 				color=colors[sty_i], alpha=alpha)
 
-if Tabulate_Results == True:
-	tab_theory = {
-		'C':C,
-		'CS_HFT': CS_HFT,
-		'CS_tot' : CS_tot,
-		'CS_d':CS_d,
-	}
-	tab_theory_df = pd.DataFrame(tab_theory)
-	tab_theory_df.to_csv('clockshift/tabulated_results/subplot_c_theory.csv')
+# if Tabulate_Results == True:
+# 	tab_theory = {
+# 		'C':C,
+# 		'CS_HFT': CS_HFT,
+# 		'CS_tot' : CS_tot,
+# 		'CS_d':CS_d,
+# 	}
+# 	tab_theory_df = pd.DataFrame(tab_theory)
+# 	tab_theory_df.to_csv('clockshift/tabulated_results/subplot_c_theory.csv')
 
-ax.legend(frameon=False)
+# ax.legend(frameon=False)
 
-# binned data
-if plot_options['Binned']:
-	x = df_total['C_data']
-	xerr = df_total['e_C_data']
+# # binned data
+# if plot_options['Binned']:
+# 	x = df_total['C_data']
+# 	xerr = df_total['e_C_data']
 	
-	# FM dimer
-	y = df_total['CS_c5'] * df_total['a13kF']
-	yerr = np.abs(df_total['e_CS_c5']) * df_total['a13kF']
-	binx, biny, binyerr, binxerr = bin_data(x, y, yerr, nbins, xerr=xerr)
-	ax.errorbar(binx, biny, yerr=binyerr, xerr=binxerr, label='dimer', 
-			 **styles[sty_i])
+# 	# FM dimer
+# 	y = df_total['CS_c5'] * df_total['a13kF']
+# 	yerr = np.abs(df_total['e_CS_c5']) * df_total['a13kF']
+# 	binx, biny, binyerr, binxerr = bin_data(x, y, yerr, nbins, xerr=xerr)
+# 	ax.errorbar(binx, biny, yerr=binyerr, xerr=binxerr, label='dimer', 
+# 			 **styles[sty_i])
 	
-	d_binx = binx
-	d_biny = biny.copy()
-	e_d_binx = binxerr
-	e_d_biny = binyerr
+# 	d_binx = binx.copy
+# 	d_biny = biny.copy()
+# 	e_d_binx = binxerr
+# 	e_d_biny = binyerr
 	
-	# save these ones for later
-	CS_tot = biny
-	e_CS_tot = binyerr
+# 	# save these ones for later
+# 	CS_tot = biny
+# 	e_CS_tot = binyerr
 	
-	# FM HFT
-	y = x / (2 * pi) * kappa/kF * a13kF / sum_rule
-	yerr = xerr / (2 * pi) * kappa/kF * a13kF / sum_rule
-	binx, biny, binyerr, binxerr = bin_data(x, y, yerr, nbins, xerr=xerr)
-	ax.errorbar(binx, biny, yerr=binyerr, xerr=binxerr, label='HFT', 
-			 **styles[sty_i+1])
-	HFT_binx = binx
-	HFT_biny = biny
-	e_HFT_binx = binxerr
-	e_HFT_biny = binyerr
+# 	# FM HFT
+# 	y = x / (2 * pi) * kappa/kF * a13kF / sum_rule
+# 	yerr = xerr / (2 * pi) * kappa/kF * a13kF / sum_rule
+# 	binx, biny, binyerr, binxerr = bin_data(x, y, yerr, nbins, xerr=xerr)
+# 	ax.errorbar(binx, biny, yerr=binyerr, xerr=binxerr, label='HFT', 
+# 			 **styles[sty_i+1])
+# 	HFT_binx = binx
+# 	HFT_biny = biny
+# 	e_HFT_binx = binxerr
+# 	e_HFT_biny = binyerr
 	
-	# FM tot
-	CS_tot += biny
-	e_CS_tot = np.sqrt(e_CS_tot**2 + binyerr**2)
-	ax.errorbar(binx, CS_tot, yerr=e_CS_tot, xerr=binxerr,
-			  label='total', **styles[sty_i+2])
+# 	# FM tot
+# 	CS_tot += biny
+# 	e_CS_tot = np.sqrt(e_CS_tot**2 + binyerr**2)
+# 	ax.errorbar(binx, CS_tot, yerr=e_CS_tot, xerr=binxerr,
+# 			  label='total', **styles[sty_i+2])
 	
-	mask = ~np.isnan(CS_tot) # some bins are empty, so mask them
-	popt_CS_tot, pcov_CS_tot = curve_fit(slope, binx[mask], CS_tot[mask], 
-									  sigma=e_CS_tot[mask])
-	perr_CS_tot = np.sqrt(np.diag(pcov_CS_tot))
-	fit_sys_err = np.sqrt(HFT_error_const**2 + dimer_error**2)
+# 	mask = ~np.isnan(CS_tot) # some bins are empty, so mask them
+# 	popt_CS_tot, pcov_CS_tot = curve_fit(slope, binx[mask], CS_tot[mask], 
+# 									  sigma=e_CS_tot[mask])
+# 	perr_CS_tot = np.sqrt(np.diag(pcov_CS_tot))
+# 	fit_sys_err = np.sqrt(HFT_error_const**2 + dimer_error**2)
 	
 	
-	if Tabulate_Results == True:
-		tab_data = {
-			'C':binx,
-			'e_C':e_d_binx,
-			'CS_d': d_biny,
-			'e_CS_d':e_d_biny,
-			'CS_HFT': HFT_biny,
-			'e_CS_HFT':e_HFT_biny ,
-			'CS_tot':CS_tot,
-			'e_CS_tot':e_CS_tot,
-		}
-		tab_data_df = pd.DataFrame(tab_data)
-		tab_data_df.to_csv('clockshift/tabulated_results/subplot_c_data.csv')
-	# slope of HFT line is A_HFT/pi
-	# slope of dimer line is -2A_d/pi * kappa * a13
+# 	if Tabulate_Results == True:
+# 		tab_data = {
+# 			'C':binx,
+# 			'e_C':e_d_binx,
+# 			'CS_d': d_biny,
+# 			'e_CS_d':e_d_biny,
+# 			'CS_HFT': HFT_biny,
+# 			'e_CS_HFT':e_HFT_biny ,
+# 			'CS_tot':CS_tot,
+# 			'e_CS_tot':e_CS_tot,
+# 		}
+# 		tab_data_df = pd.DataFrame(tab_data)
+# 		tab_data_df.to_csv('clockshift/tabulated_results/subplot_c_data.csv')
+# 	# slope of HFT line is A_HFT/pi
+# 	# slope of dimer line is -2A_d/pi * kappa * a13
 	
-	print("Slope of Clock Shift fit:")
-	print("fit slope = {:.3f}({:.0f})({:.0f})".format(popt_CS_tot[0], 
-				1e3*perr_CS_tot[0], 1e3*np.abs(popt_CS_tot[0])*fit_sys_err))
+# 	print("Slope of Clock Shift fit:")
+# 	print("fit slope = {:.3f}({:.0f})({:.0f})".format(popt_CS_tot[0], 
+# 				1e3*perr_CS_tot[0], 1e3*np.abs(popt_CS_tot[0])*fit_sys_err))
 	
-	CS_firstord = -1/pi*(1-pi**2/8*re/a13(202.14))	
-	print("first order re/a13 predicted slope = {:.3f}".format(CS_firstord))
+# 	CS_firstord = -1/pi*(1-pi**2/8*re/a13(202.14))	
+# 	print("first order re/a13 predicted slope = {:.3f}".format(CS_firstord))
 	
-	if plot_options['plot_fits'] == True:
-		ax.plot(binx, slope(binx, *popt_CS_tot), '--', color=colors[sty_i+2])
+# 	if plot_options['plot_fits'] == True:
+# 		ax.plot(binx, slope(binx, *popt_CS_tot), '--', color=colors[sty_i+2])
 		
-	if plot_options['CS_pred'] == True:
-		ax.plot(binx, slope(binx, CS_firstord), '--', color=colors[sty_i+2])
+# 	if plot_options['CS_pred'] == True:
+# 		ax.plot(binx, slope(binx, CS_firstord), '--', color=colors[sty_i+2])
 
-# data
-if plot_options['not Binned']:
-	for df, sty, label in zip(dfs, styles, labels):
-		x = np.array(df['C_data'])
-		xerr = np.array(df['e_C_data']) 
-		dimertype = dimertype2025
-		y = np.array(df['FM_' + dimertype]) * df['a13kF']
-		yerr = np.array(np.abs(df['e_FM_' + dimertype])) * df['a13kF']
+# # data
+# if plot_options['not Binned']:
+# 	for df, sty, label in zip(dfs, styles, labels):
+# 		x = np.array(df['C_data'])
+# 		xerr = np.array(df['e_C_data']) 
+# 		dimertype = dimertype2025
+# 		y = np.array(df['FM_' + dimertype]) * df['a13kF']
+# 		yerr = np.array(np.abs(df['e_FM_' + dimertype])) * df['a13kF']
 		
-		ax.errorbar(x, y, yerr=yerr, xerr=xerr, label=label, **sty)
-		ax.hlines(0, 0, x.max(), ls='dashed', color='black')
-		ax.legend()
+# 		ax.errorbar(x, y, yerr=yerr, xerr=xerr, label=label, **sty)
+# 		ax.hlines(0, 0, x.max(), ls='dashed', color='black')
+# 		ax.legend()
 	
-		i += 1
+# 		i += 1
 
 	
 #-- C vs. ToTF
 ax = axes[0]
 ax.set(ylabel=contact_label, xlabel=temperature_label, xlim=[0.2, 0.85])
 
+
+# Create inset
+with open(os.path.join(proj_path, 'rf_saturation_analysis', 'saturation_data', 'saturation_plot_data.pkl'), "rb") as f:
+	plot_data = pkl.load(f)
+
+inset_ax = fig.add_axes([0.595, 0.795, 0.235, 0.15]) # [left, bottom, width, height]
+for item in plot_data:
+	inset_ax.plot(item['xs'], item['Gammas_Sat'], '-', color=item['color'])
+	inset_ax.plot(item['xs'], item['Gammas_Lin'], item['linestyle'], color=item['color'])
+	inset_ax.errorbar(item['x'], item['y'], yerr=item['yerr'], **item['style'],  markersize=3.5
+				   )
+
+inset_ax.set(
+	ylabel = r'$\alpha$',
+	xlabel = r'$\Omega_{23}^2/(2\pi)^2$ [kHz$^2]$',
+	ylim = [0, 0.5],
+	xlim = [0,1000],
+
+)
+inset_ax.tick_params(labelsize=5)
+inset_ax.xaxis.label.set_size(6)
+inset_ax.yaxis.label.set_size(7)
+inset_ax.set_xticks([0, 400,800])
+inset_ax.set_yticks([0.2,0.4])
+ticksx = inset_ax.get_xticks()
+ticksy = inset_ax.get_yticks()
+ticksx = ticksx[ticksx != 0]
+ticksy = ticksy[ticksy != 0]
+inset_ax.set_xticks(ticksx)
+inset_ax.set_yticks(ticksy)
+
+with open(os.path.join(proj_path, 'rf_saturation_analysis', 'saturation_data', 'sm_config.pkl'), "rb") as f:
+    config = pkl.load(f)
+
+cmap = colorsmpl.LinearSegmentedColormap.from_list('my_cmap', config['colors'])
+norm = colorsmpl.Normalize(vmin=config['vmin'], vmax=config['vmax'])
+sm = cm.ScalarMappable(cmap=cmap, norm=norm)
+sm.set_array([])  # Required for colorbar to work
+
+# colour bar
+# cbar = fig.colorbar(sm, ax=inset_ax, location='right', pad=0.02, shrink=0.95)
+# cbar.ax.tick_params(labelsize=4)
+# cbar.ax.yaxis.set_tick_params(length=0, pad=0.6)
+# cbar.ax.set_yticks([0.4,0.6])
+
 sty_i = 1
 
 # plot trap-averaged contact
 xs = np.linspace(min(df_total['ToTF'])*0.9, max(df_total['ToTF'])*1.1, 100)
-ax.plot(xs, C_interp(xs), '--', color=colors[sty_i], label='trap-averaged theory')
+ax.plot(xs, C_interp(xs), '--', color=colors[sty_i], label='trap-averaged theory', zorder=10)
 ax.fill_between(xs, C_interp(xs)*(1-HFT_error(xs)), C_interp(xs)*(1+HFT_error(xs)), 
-				color=colors[sty_i], alpha=alpha)
+				color=colors[sty_i], alpha=alpha, zorder=10)
 # ax.legend(frameon=False)
 
 
@@ -1360,7 +1453,7 @@ if plot_options['Binned']:
 	y = df_total['C_data']
 	yerr = df_total['e_C_data']
 	binx, biny, binyerr, binxerr = bin_data(x, y, yerr, nbins, xerr=xerr)
-	ax.errorbar(binx, biny, yerr=binyerr, xerr=binxerr, label='binned', **styles[sty_i])
+	ax.errorbar(binx, biny, yerr=binyerr, xerr=binxerr, label='binned', **styles[sty_i], zorder=10)
 	
 	if Tabulate_Results:
 		a_binx = binx
@@ -1394,18 +1487,30 @@ if plot_options['not Binned']:
 		xerr = df['e_ToTF']
 		y = df['C_data']
 		yerr = df['e_C_data']
-		ax.errorbar(x, y, yerr=yerr, xerr=xerr, **sty)
+		ax.errorbar(x, y, yerr=yerr, xerr=xerr, **sty, zorder=10)
 
 # final plot settings
 # fig.suptitle(plot_title)
 
 fig.tight_layout()  # note this is done before the labels on purpose
-subplot_labels = ['(a)', '(b)', '(c)']
+subplot_labels = ['(a)', '(b)'
+				#   , '(c)'
+				  ]
 for n, ax in enumerate(axs):
 	label = subplot_labels[n]
-	ax.text(-0.18, 1.12, label, transform=ax.transAxes, size=subplotlabel_font)
+	ax.text(-0.18, 1.08, label, transform=ax.transAxes, 
+		#  size=subplotlabel_font
+		 )
 	
 plt.subplots_adjust(top=0.95)
+output_dir = os.path.join(proj_path, 'manuscript', 'manuscript_figures')
 
-fig.savefig('clockshift/manuscript/manuscript_figures/spectral_weight_.pdf')
+# Now save the figure
+if Save:
+	os.makedirs(output_dir, exist_ok=True)
+	fig.savefig(os.path.join(output_dir, 'spectral_weight_2025-06-09.pdf'))
+# fig.savefig('clockshift/manuscript/manuscript_figures/spectral_weight_2025-06-03.pdf')
 plt.show()	
+
+def getDataFrame():
+	return df_total
