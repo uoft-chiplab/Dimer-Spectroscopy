@@ -41,14 +41,14 @@ osc_file = '2023-10-04_E_e.dat'
 osc_bg_time = 0.7 # bg shots, taken at the end of the run
 osc_tmax = 0.2 # only fit and plot pulse lengths up to and including this
 
-spec_file = '2024-10-24_C_e.dat'
-spec_resonance = [43.185, 43.305]
+spec_file = '2024-07-17_J_e.dat'
+spec_resonance = [43.214, 43.249] # shots outside of this range are bg
 
 # bin width in MHz for the sample spectrum; None plots every frequency separately.
-# Bins start at spec_bin_start. The scan step is 0.01 MHz, so keep the edges on half
-# steps and lined up with spec_resonance, so that no bin mixes bg and signal shots.
-spec_bin_width = 0.02
-spec_bin_start = 43.125
+# Bins start at spec_bin_start. If binning, line the edges up with spec_resonance so that
+# no bin mixes bg and signal shots, and keep bins well below the ~0.02 MHz wide feature.
+spec_bin_width = None
+spec_bin_start = 43.186
 
 # y axis of each plot:
 #	'loss': negative signal (N-N_bg)/N_bg, labelled Dimer loss
@@ -70,6 +70,8 @@ min_shots_for_sem = 3
 # use the pooled scatter for every point of the oscillation. With 4-5 shots per point, some
 # sems are tiny by chance and would dominate the fit
 osc_pooled_errors = True
+# same for the sample spectrum, which has mostly 3-4 shots per point
+spec_pooled_errors = True
 
 ### plot settings
 plt.rcdefaults()
@@ -280,26 +282,27 @@ alpha_labels = {'c9':r'$\alpha_{d,1}$', 'c5':r'$\alpha_{d,2}$'}
 
 sign = yaxis_signs[spec_yaxis]
 fig_spec, ax = plt.subplots(figsize=(fig_width, 7/10*fig_width))
-data = load_loss('dimer_sample_spec', spec_file, 'dimer freq',
-				 lambda x: outside(x, spec_resonance), spec_bin_width, spec_bin_start)
-x = data['dimer freq'].to_numpy()
+data = load_loss('dimer_sample_spec', spec_file, 'freq',
+				 lambda x: outside(x, spec_resonance), spec_bin_width, spec_bin_start,
+				 pool_all=spec_pooled_errors)
+x = data['freq'].to_numpy()
 xx = np.linspace(x.min(), x.max(), 500)
 
 for spin, sty, color, ls in zip(spins, styles, colors, linestyles):
 	y = data['loss_'+spin].to_numpy()*alpha_scale[spin]
 	yerr = data['em_loss_'+spin].to_numpy()*alpha_scale[spin]
 	# no offset, since the bg comes from the wings of this same scan
-	popt, pcov = curve_fit(gaussian, x, y, sigma=yerr, p0=[y.max(), 43.24, 0.03])
+	popt, pcov = curve_fit(gaussian, x, y, sigma=yerr, p0=[y.max(), x[np.argmax(y)], 0.007])
 	perr = np.sqrt(np.diag(pcov))
 	chi2 = np.sum(((y - gaussian(x, *popt))/yerr)**2)
 	print_fit(alpha_labels[spin], ['A', 'x0 [MHz]', 'sigma [MHz]'], popt, perr, chi2, len(x)-len(popt))
 
 	ax.errorbar(x, sign*y, yerr=yerr, label=alpha_labels[spin], ms=4, **sty)
-	ax.plot(xx, sign*gaussian(xx, *popt), color=color, linestyle=ls)
+	#ax.plot(xx, sign*gaussian(xx, *popt), color=color, linestyle=ls)
 ax.axhline(0, color='gray', linestyle='--', linewidth=0.5)
 ax.set(xlabel='Frequency [MHz]', ylabel=yaxis_labels[spec_yaxis])
-ax.set_xticks(np.arange(43.15, 43.34, 0.05))
-ax.legend(frameon=False, loc='lower left' if spec_yaxis == 'loss' else 'upper left')
+ax.set_xticks(np.arange(43.20, 43.27, 0.02))
+ax.legend(frameon=False, loc='lower right' if spec_yaxis == 'loss' else 'upper left')
 save_fig(fig_spec, 'dimer_sample_loss_spectrum')
 
 plt.show()
