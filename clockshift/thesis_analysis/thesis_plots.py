@@ -430,7 +430,7 @@ save_fig(fig_HFT_inset, 'HFT_saturation_curves_inset')
 ### a+c p-wave inelastic spin loss
 ###
 # initial state is a+c, so c9 counts a and c5 counts c. Colors show T/TF, markers the state
-ac_labels = {'c9':r'$a$', 'c5':r'$c$'}
+ac_labels = {'c9':r'$|1\rangle$', 'c5':r'$|3\rangle$'}
 ac_markers = {'c9':'s', 'c5':'o'}
 
 print('\na+c p-wave loss')
@@ -454,7 +454,7 @@ for run, sty, color, ls in zip(ac_runs, ac_styles, ac_colors, linestyles):
 		# a barely decays, so its tau is not well determined. Only label c, with its tau
 		label = None
 		if spin == 'c5':
-			label = f"$T/T_F={run['ToTF']:.2f}$, " + r'$\tau_c=$' + format_error(popt[1], perr[1]) + ' ms'
+			label = f"$T/T_F={run['ToTF']:.2f}$, " + r'$\tau_3=$' + format_error(popt[1], perr[1]) + ' ms'
 		ax.errorbar(mean.index, mean/N0, yerr=em/N0, ms=4, **{**sty, 'marker':ac_markers[spin]})
 		tt = np.linspace(0, t.max(), 500)
 		ax.plot(tt, exp_decay(tt, *popt)/N0, color=color, linestyle=ls if spin == 'c5' else '-',
@@ -463,12 +463,13 @@ ax.axvline(ac_prep_time, color='gray', linestyle='--', linewidth=0.5, zorder=0)
 ax.text(ac_prep_time + 1.5, 0.03, 'State preparation time', rotation=90, ha='left', va='bottom',
 		color='gray', fontsize=font_size)
 ax.set(xlabel='Hold time [ms]', ylabel='$N/N(0)$', ylim=[0, 1.1])
-# one legend for T/TF in the gap between the states, and one for the markers
-T_legend = ax.legend(frameon=False, loc='upper right', bbox_to_anchor=(1, 0.8))
-ax.add_artist(T_legend)
-markers = [ax.plot([], [], marker=ac_markers[spin], color='black', mfc='lightgray', ms=4,
-				   linestyle='')[0] for spin in ac_labels]
-# ax.legend(markers, ac_labels.values(), frameon=False, loc='lower right', ncol=2)
+# one legend in the gap between the states, with T/TF from the lines and the state from the markers
+handles, labels = ax.get_legend_handles_labels()
+for spin in ac_labels:
+	handles += ax.plot([], [], marker=ac_markers[spin], color='gray', mfc='white', ms=4, linestyle='')
+	labels.append(ac_labels[spin])
+ax.legend(handles, labels, frameon=False, loc='upper right', bbox_to_anchor=(1, 0.835),
+		  labelspacing=0.15)
 save_fig(fig_ac, 'ac_pwave_loss')
 
 
