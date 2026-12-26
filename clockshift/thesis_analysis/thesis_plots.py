@@ -4,8 +4,11 @@ Dimer loss plots for thesis:
 	1. b+c to ac dimer projection spectra
 	2. saturated dimer oscillation, fit to an exponentially decaying sinusoid
 	3. dimer sample loss spectrum, with Gaussian guides to the eye
+	4. dimer saturation curves, with their linear response
+	5. HFT saturation curves, with their linear response
 
-Data is in clockshift/thesis_data/
+Data is in clockshift/thesis_data/, except for the saturation curves, which are the saved
+fits in clockshift/rf_saturation_analysis/saturation_data/
 """
 # paths
 import os
@@ -20,14 +23,18 @@ if root not in sys.path:
 	sys.path.insert(0, root)
 
 data_path = os.path.join(root, 'thesis_data')
+sat_path = os.path.join(root, 'rf_saturation_analysis', 'saturation_data')
 fig_path = os.path.join(proj_path, 'figures')
 
 from data_class import Data
 from scipy.optimize import curve_fit
 from library import generate_plt_styles, paper_settings
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
-from matplotlib.colors import to_rgb
+from matplotlib.colors import to_rgb, to_hex, LinearSegmentedColormap, Normalize
+from matplotlib.cm import ScalarMappable
+from matplotlib.patches import ConnectionPatch, Rectangle
 
 Save = False
 
@@ -73,6 +80,15 @@ osc_pooled_errors = True
 # same for the sample spectrum, which has mostly 3-4 shots per point
 spec_pooled_errors = True
 
+# dimer saturation curves to plot. 2025-03-06_C_e.dat (0.95 T_F) is left out, since its
+# transfer is only about 0.03
+dimer_sat_files = ['2025-02-13_J_e.dat', '2025-02-13_S_e.dat', '2025-02-14_C_e.dat']
+# all HFT saturation curves at this detuning in kHz are plotted
+HFT_sat_detuning = 100
+# region shown in the zoomed-in versions of the HFT plot
+HFT_zoom_xlim = [0, 600]
+HFT_zoom_ylim = [0, 0.25]
+
 ### plot settings
 plt.rcdefaults()
 plt.rcParams.update(paper_settings) # from library.py
@@ -88,6 +104,10 @@ okabe_ito = {'black':'#000000', 'orange':'#E69F00', 'sky blue':'#56B4E9',
 			 'vermillion':'#D55E00', 'purple':'#CC79A7'}
 colors = [okabe_ito['vermillion'], okabe_ito['blue']] # b+c to ac and sample spectrum
 osc_colors = [okabe_ito['green'], okabe_ito['purple']] # saturated oscillation
+# saturation curves are colored by temperature, with the same scale in both plots. The
+# palest 15% of inferno is cut off, since it is hard to see on white
+sat_cmap = LinearSegmentedColormap.from_list('inferno_cut', plt.get_cmap('inferno')(np.linspace(0, 0.85, 256)))
+sat_norm = Normalize(0.3, 0.65) # T/TF
 
 def make_styles(colors):
 	""" edges and error bars in the exact color, with faces blended 60% towards white """
@@ -103,6 +123,9 @@ def gaussian(x, A, x0, sigma):
 
 def decaying_sin(t, A, f, phi, tau, C):
 	return A*np.exp(-t/tau)*np.sin(2*np.pi*f*t - phi) + C
+
+def saturation(x, A, x0):
+	return A*(1-np.exp(-x/x0))
 
 def outside(x, limits):
 	return (x < limits[0]) | (x > limits[1])
@@ -304,5 +327,72 @@ ax.set(xlabel='Frequency [MHz]', ylabel=yaxis_labels[spec_yaxis])
 ax.set_xticks(np.arange(43.20, 43.27, 0.02))
 ax.legend(frameon=False, loc='lower right' if spec_yaxis == 'loss' else 'upper left')
 save_fig(fig_spec, 'dimer_sample_loss_spectrum')
+
+
+###
+### saturation curves and their linear response
+###
+def plot_saturation(ax, fits, yname, talk=True):
+	"""
+	Plot transfer vs. rf power for each row of fits, with the saved saturation fit (solid)
+	and its low power limit, i.e. the linear response (dashed). Colors show T/TF.
+	"""
+	sat_colors = [to_hex(sat_cmap(sat_norm(ToTF))) for ToTF in fits['ToTF']]
+	for (_, fit), sty, color in zip(fits.iterrows(), make_styles(sat_colors), sat_colors):
+		A, x0 = fit['popt']
+		e_A, e_x0 = np.sqrt(np.diag(fit['pcov']))
+		if talk:
+			print(f"  {fit['file']}, T/TF = {fit['ToTF']:.3f}: A = {A:.3f} +/- {e_A:.3f}, x0 = {x0:.0f} +/- {e_x0:.0f} kHz^2")
+		df = fit['df']
+		xx = np.linspace(0, df['OmegaR2'].max(), 500)
+		ax.errorbar(df['OmegaR2'], df[yname], yerr=df['em_'+yname], ms=3, **sty)
+		ax.plot(xx, saturation(xx, A, x0), '-', color=color)
+		ax.plot(xx, A/x0*xx, '--', color=color)
+
+def add_T_colorbar(fig, **kwargs):
+	fig.colorbar(ScalarMappable(sat_norm, sat_cmap), label='$T/T_F$', **kwargs)
+
+sat_xlabel = r'$\Omega_{23}^2/(2\pi)^2$ [kHz$^2$]'
+
+# dimer. Transfer is half of the fractional state 2 (c5) loss, as for alpha_d,2 above
+fits = pd.DataFrame(pd.read_pickle(os.path.join(sat_path, 'dimer_saturation_curves.pkl')))
+fits = fits[fits['file'].isin(dimer_sat_files)].sort_values('ToTF')
+fits = fits.assign(popt=fits['popt_b'], pcov=fits['pcov_b'])
+print('\nDimer saturation curves')
+fig_dimer_sat, ax = plt.subplots(figsize=(fig_width, 6/10*fig_width))
+plot_saturation(ax, fits, 'c5_transfer')
+add_T_colorbar(fig_dimer_sat, ax=ax)
+ax.set(xlabel=sat_xlabel, ylabel=yaxis_labels['transfer'], ylim=[-0.01, 0.25],
+	   xlim=[-300, 14000])
+save_fig(fig_dimer_sat, 'dimer_saturation_curves')
+
+# HFT
+fits = pd.DataFrame(pd.read_pickle(os.path.join(sat_path, '100kHz_saturation_curves.pkl'))
+					+ pd.read_pickle(os.path.join(sat_path, 'various_ToTF_saturation_curves.pkl')))
+fits = fits[fits['detuning'] == HFT_sat_detuning].sort_values('ToTF')
+print(f'\nHFT saturation curves at {HFT_sat_detuning} kHz detuning')
+fig_HFT_sat, ax = plt.subplots(figsize=(fig_width, 6/10*fig_width))
+HFT_ylabel = r'HFT transfer $\alpha_{\mathrm{HFT}}$'
+plot_saturation(ax, fits, 'transfer')
+add_T_colorbar(fig_HFT_sat, ax=ax)
+ax.set(xlabel=sat_xlabel, ylabel=HFT_ylabel, ylim=[-0.02, 0.9],
+	   xlim=[-50, 2500])
+save_fig(fig_HFT_sat, 'HFT_saturation_curves')
+
+# alternate version: zoom-in as an inset. The y axis is extended below 0 to make room for it
+fig_HFT_inset, ax = plt.subplots(figsize=(1.2*fig_width, 0.8*fig_width))
+plot_saturation(ax, fits, 'transfer', talk=False)
+add_T_colorbar(fig_HFT_inset, ax=ax, pad=0.02)
+ax.set(xlabel=sat_xlabel, ylabel=HFT_ylabel, xlim=[-50, 2500], ylim=[0, 0.9])
+ax.set_yticks(np.arange(0, 0.9, 0.2))
+# ax.axhline(0, color='black', linestyle='-', linewidth=0.5, zorder=1)
+zoom_ax = ax.inset_axes([0.52, 0.08, 0.4, 0.25])
+zoom_ax.yaxis.tick_right() # keeps the tick labels clear of the connecting lines
+zoom_ax.yaxis.set_ticks_position('both')
+zoom_ax.tick_params(labelleft=False, labelright=True)
+plot_saturation(zoom_ax, fits, 'transfer', talk=False)
+zoom_ax.set(xlim=HFT_zoom_xlim, ylim=HFT_zoom_ylim, yticks=np.arange(0, 0.25,0.1))
+# mark_zoom(fig_HFT_inset, ax, zoom_ax, 'right')
+save_fig(fig_HFT_inset, 'HFT_saturation_curves_inset')
 
 plt.show()
