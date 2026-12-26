@@ -169,7 +169,7 @@ ax.set(xlabel="refmean", ylabel="ODmean")#, ylim=[-0.01,0.06])
 fit_func = [Scott, linear]
 
 for i, fit in enumerate(fit_func):
-
+	if fit==linear: break
 	popt, pcov = curve_fit(fit, x, y)
 	perr = np.sqrt(np.diag(pcov))
 	xs = np.linspace(0, max(x), 100)

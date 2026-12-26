@@ -41,7 +41,8 @@ re = 103 * a0 # ac dimer range estimate
 Eb = 3.98 # MHz
 
 # read data
-data = pd.read_csv("Figures/data/Fig3/4shot_results_testing.csv")
+data_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'Fig3')
+data = pd.read_csv(os.path.join(data_path, "4shot_results_testing.csv"))
 
 ### ac loss corrections
 ToTFs = [0.26, 0.36, 0.6, 1.1]
@@ -131,8 +132,8 @@ inset_styles = generate_plt_styles(inset_colors, ts=0.6)
 inset_ax = fig.add_axes([0.595, 0.795, 0.235, 0.15]) # [left, bottom, width, height]
 
 for i, T in enumerate([306, 616]):
-	a_data = pd.read_csv(f"Figures/data/Fig3/saturation_data_0p{T}ToTF.csv")
-	a_fit = pd.read_csv(f"Figures/data/Fig3/saturation_fit_0p{T}ToTF.csv")
+	a_data = pd.read_csv(os.path.join(data_path, f"saturation_data_0p{T}ToTF.csv"))
+	a_fit = pd.read_csv(os.path.join(data_path, f"saturation_fit_0p{T}ToTF.csv"))
 
 	inset_ax.plot(a_fit['xs'], a_fit['Gammas_Sat'], '-', color=inset_colors[i])
 	inset_ax.plot(a_fit['xs'], a_fit['Gammas_Lin'], ls="--", color=inset_colors[i])

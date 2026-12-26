@@ -6,9 +6,12 @@ Dimer loss plots for thesis:
 	3. dimer sample loss spectrum, with Gaussian guides to the eye
 	4. dimer saturation curves, with their linear response
 	5. HFT saturation curves, with their linear response
+	6. a+c p-wave inelastic spin loss vs. hold time, fit to exponential decays
+	7. imaging saturation calibration
 
 Data is in clockshift/thesis_data/, except for the saturation curves, which are the saved
-fits in clockshift/rf_saturation_analysis/saturation_data/
+fits in clockshift/rf_saturation_analysis/saturation_data/, the a+c loss, which is in
+clockshift/data/ac_loss/, and the imaging saturation, in clockshift/data/imaging_saturation/
 """
 # paths
 import os
@@ -24,6 +27,8 @@ if root not in sys.path:
 
 data_path = os.path.join(root, 'thesis_data')
 sat_path = os.path.join(root, 'rf_saturation_analysis', 'saturation_data')
+ac_path = os.path.join(root, 'data', 'ac_loss')
+img_path = os.path.join(root, 'data', 'imaging_saturation')
 fig_path = os.path.join(proj_path, 'figures')
 
 from data_class import Data
@@ -89,6 +94,21 @@ HFT_sat_detuning = 100
 HFT_zoom_xlim = [0, 600]
 HFT_zoom_ylim = [0, 0.25]
 
+# a+c p-wave loss runs. T/TF are the means measured in UShots: for the normal setting on
+# 2025-03-24 (0.531) and 03-27 (0.525), since there were none on the day, and for the colder
+# setting on the same day (2025-03-26_D, 0.286)
+ac_runs = [{'file':'2025-03-26_E_e.dat', 'ToTF':0.53},
+		   {'file':'2025-03-26_F_e.dat', 'ToTF':0.29}]
+ac_prep_time = 26 # ms, marked with a vertical line
+
+# imaging saturation, as in diagnostics/imaging_light/imaging_saturation_2025-10-14.py. This is
+# the python output of the run, since ROIsum in the _e.dat is already corrected for saturation
+img_file = '2025-10-14_F_KAM_scan_imaging_sat_factor_e_data.csv'
+img_exclude_cycles = [6] # about 25% less signal than the other shots at its K AM
+img_min_counts = 1000 # only fit shots with more light than this
+img_min_scan = [0, 500, 1000, 1500, 2000] # thresholds for the plot of I_sat vs. threshold
+img_measures = {'ROIsum':'ROI sum', 'Li.nfit':'Fitted N'}
+
 ### plot settings
 plt.rcdefaults()
 plt.rcParams.update(paper_settings) # from library.py
@@ -104,6 +124,8 @@ okabe_ito = {'black':'#000000', 'orange':'#E69F00', 'sky blue':'#56B4E9',
 			 'vermillion':'#D55E00', 'purple':'#CC79A7'}
 colors = [okabe_ito['vermillion'], okabe_ito['blue']] # b+c to ac and sample spectrum
 osc_colors = [okabe_ito['green'], okabe_ito['purple']] # saturated oscillation
+ac_colors = [okabe_ito['orange'], okabe_ito['black']] # a+c loss
+img_colors = [okabe_ito['blue'], okabe_ito['orange']] # imaging saturation
 # saturation curves are colored by temperature, with the same scale in both plots. The
 # palest 15% of inferno is cut off, since it is hard to see on white
 sat_cmap = LinearSegmentedColormap.from_list('inferno_cut', plt.get_cmap('inferno')(np.linspace(0, 0.85, 256)))
@@ -116,6 +138,8 @@ def make_styles(colors):
 
 styles = make_styles(colors)
 osc_styles = make_styles(osc_colors)
+ac_styles = make_styles(ac_colors)
+img_styles = make_styles(img_colors)
 
 
 def gaussian(x, A, x0, sigma):
@@ -126,6 +150,12 @@ def decaying_sin(t, A, f, phi, tau, C):
 
 def saturation(x, A, x0):
 	return A*(1-np.exp(-x/x0))
+
+def exp_decay(t, A, tau, C):
+	return A*np.exp(-t/tau) + C
+
+def imaging_saturation(x, A, Isat):
+	return A/(1+x/Isat)
 
 def outside(x, limits):
 	return (x < limits[0]) | (x > limits[1])
@@ -394,5 +424,93 @@ plot_saturation(zoom_ax, fits, 'transfer', talk=False)
 zoom_ax.set(xlim=HFT_zoom_xlim, ylim=HFT_zoom_ylim, yticks=np.arange(0, 0.25,0.1))
 # mark_zoom(fig_HFT_inset, ax, zoom_ax, 'right')
 save_fig(fig_HFT_inset, 'HFT_saturation_curves_inset')
+
+
+###
+### a+c p-wave inelastic spin loss
+###
+# initial state is a+c, so c9 counts a and c5 counts c. Colors show T/TF, markers the state
+ac_labels = {'c9':r'$a$', 'c5':r'$c$'}
+ac_markers = {'c9':'s', 'c5':'o'}
+
+print('\na+c p-wave loss')
+fig_ac, ax = plt.subplots(figsize=(fig_width, 8/10*fig_width))
+for run, sty, color, ls in zip(ac_runs, ac_styles, ac_colors, linestyles):
+	df = Data(path=ac_path, filename=run['file']).data
+	for spin in ac_labels:
+		# fit every shot with equal weight, as in ac_p-wave_loss.py
+		t, y = df['time'].to_numpy(), df[spin].to_numpy()
+		popt, pcov = curve_fit(exp_decay, t, y, p0=[y.max()-y.min(), 50, y.min()])
+		perr = np.sqrt(np.diag(pcov))
+		# N(0) is the fit at t=0. It is a common scale, so its error is not on the points
+		N0 = popt[0] + popt[2]
+		print(f"  {run['file']}, {spin}: N(0) = {N0:.0f}, tau = {popt[1]:.1f} +/- {perr[1]:.1f} ms, "
+			  f"C/N(0) = {popt[2]/N0:.2f} +/- {perr[2]/N0:.2f}")
+
+		# plot the mean at each time, with errors from the pooled shot-to-shot scatter
+		groups = df.groupby('time')[spin]
+		mean, n = groups.mean(), groups.size()
+		em = np.sqrt((groups.var()*(n-1)).sum()/(n-1).sum()/n)
+		# a barely decays, so its tau is not well determined. Only label c, with its tau
+		label = None
+		if spin == 'c5':
+			label = f"$T/T_F={run['ToTF']:.2f}$, " + r'$\tau_c=$' + format_error(popt[1], perr[1]) + ' ms'
+		ax.errorbar(mean.index, mean/N0, yerr=em/N0, ms=4, **{**sty, 'marker':ac_markers[spin]})
+		tt = np.linspace(0, t.max(), 500)
+		ax.plot(tt, exp_decay(tt, *popt)/N0, color=color, linestyle=ls if spin == 'c5' else '-',
+				label=label)
+ax.axvline(ac_prep_time, color='gray', linestyle='--', linewidth=0.5, zorder=0)
+ax.text(ac_prep_time + 1.5, 0.03, 'State preparation time', rotation=90, ha='left', va='bottom',
+		color='gray', fontsize=font_size)
+ax.set(xlabel='Hold time [ms]', ylabel='$N/N(0)$', ylim=[0, 1.1])
+# one legend for T/TF in the gap between the states, and one for the markers
+T_legend = ax.legend(frameon=False, loc='upper right', bbox_to_anchor=(1, 0.8))
+ax.add_artist(T_legend)
+markers = [ax.plot([], [], marker=ac_markers[spin], color='black', mfc='lightgray', ms=4,
+				   linestyle='')[0] for spin in ac_labels]
+# ax.legend(markers, ac_labels.values(), frameon=False, loc='lower right', ncol=2)
+save_fig(fig_ac, 'ac_pwave_loss')
+
+
+###
+### imaging saturation
+###
+df = pd.read_csv(os.path.join(img_path, img_file))
+df = df[~df['cycle'].isin(img_exclude_cycles)]
+# this run was eigencleaned, so roi.ref_mean already has the dark image subtracted
+df['light'] = df['roi.ref_mean']
+
+def fit_imaging(name, min_counts):
+	fit_df = df[(df['light'] > min_counts) & df[name].notna()] # some cloud fits failed
+	popt, pcov = curve_fit(imaging_saturation, fit_df['light'], fit_df[name], p0=[fit_df[name].max(), 5000])
+	return popt, np.sqrt(np.diag(pcov))
+
+print('\nImaging saturation')
+fig_img, axs = plt.subplots(1, 2, figsize=(2*fig_width, 7/10*fig_width))
+Isat_label = r'$I_{\mathrm{sat},c}$'
+
+# mean OD vs. light. It is proportional to ROIsum, so it has the same I_sat
+ax = axs[0]
+popt, perr = fit_imaging('roi.OD_mean', img_min_counts)
+groups = df.groupby('K AM')[['light', 'roi.OD_mean']]
+mean, sem = groups.mean(), groups.sem()
+xx = np.linspace(0, df['light'].max(), 200)
+ax.errorbar(mean['light'], mean['roi.OD_mean'], yerr=sem['roi.OD_mean'], ms=4, **img_styles[0])
+ax.plot(xx, imaging_saturation(xx, *popt), '--', color=img_colors[0],
+		label=Isat_label + f' = {popt[1]:.0f}({perr[1]:.0f})')
+ax.axvline(img_min_counts, color='gray', linestyle=':', linewidth=0.5, zorder=0)
+ax.set(xlabel=r'Mean ref $I_{c,ref}$ [counts]', ylabel='Mean OD', ylim=[0.01, 0.03])
+ax.legend(frameon=False, loc='lower left')
+
+# dependence on the points used in the fit, with the two measures offset for clarity
+ax = axs[1]
+for i, (name, label) in enumerate(img_measures.items()):
+	fits = [fit_imaging(name, m) for m in img_min_scan]
+	Isats, e_Isats = [p[1] for p, e in fits], [e[1] for p, e in fits]
+	print(f'  {label}: ' + ', '.join(f'>{m}: {I:.0f}({e:.0f})' for m, I, e in zip(img_min_scan, Isats, e_Isats)))
+	ax.errorbar(np.array(img_min_scan) + 40*(i-0.5), Isats, yerr=e_Isats, label=label, ms=4, **img_styles[i])
+ax.set(xlabel='Fit minimum threshold', ylabel=Isat_label + ' [counts]')
+ax.legend(frameon=False, loc='upper right')
+save_fig(fig_img, 'imaging_saturation')
 
 plt.show()
