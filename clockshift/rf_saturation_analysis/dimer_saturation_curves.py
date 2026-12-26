@@ -30,8 +30,18 @@ fill_between = True
 save = False
 
 # chosen average saturation Rabi
-OmegaRabi2 = 3272
-e_OmegaRabi2 = 136
+# 1/e saturation Omega_R^2 [kHz^2] from the state b (c5) loss only: average of the fits at
+# each temperature, weighted by 1/err^2. See the last plot of
+# rf_saturation_analysis/dimer_saturation_curves.py
+OmegaRabi2 = 5462
+e_OmegaRabi2 = 314
+# old values, from the ratio transfer method (unweighted mean of the fits at each
+# temperature, with its standard error). The weighted average of those fits is 5096(482)
+# OmegaRabi2 = 5211
+# e_OmegaRabi2 = 216
+# older values, from before the phaseO to micrO rf calibration correction
+# OmegaRabi2 = 3272
+# e_OmegaRabi2 = 136
 
 pkl_file = os.path.join(data_path, "dimer_saturation_curves.pkl")
 
@@ -403,31 +413,45 @@ if __name__ == '__main__':
 		with open(pkl_file, "wb") as output_file:
 			pkl.dump(results_list, output_file)
 	
-sq_weighted_avg_x0 = sq_weighted_average(np.array(popts)[:,1], np.array(perrs)[:,1])
-print("Weighted average x0 = {:.2f}".format(sq_weighted_avg_x0))
+### saturation x0 vs. temperature, for each loss measure
+measures = {'ratio':(popts, perrs), 'b':(popt_bs, perr_bs), 'a':(popt_as, perr_as)}
+x_shifts = [-0.006, 0, 0.006] # small offsets in ToTF so that the error bars don't overlap
 
 plt.figure(figsize=(fig_width, 4/6*fig_width))
 plt.title(r"Dimer Saturation Rabi Frequency")
 x = np.array(ToTFs)
-x_avg = np.mean(x)
 
-y = np.array(popts)[:,1]
-yerr = np.array(perrs)[:,1]
+# scale the y axis to the points with errors smaller than their values. Fits that did not
+# constrain x0 can be far off scale, so these are marked with an arrow instead
+all_x0 = np.concatenate([np.array(p)[:,1] for p, _ in measures.values()])
+all_e_x0 = np.concatenate([np.array(e)[:,1] for _, e in measures.values()])
+constrained = all_e_x0 < all_x0
+plot_max = 1.15*np.max((all_x0 + all_e_x0)[constrained])
 
-popt, pcov = curve_fit(Offset, x, y)
-perr = np.sqrt(pcov)
+for (measure, (popts_m, perrs_m)), x_shift, sty, color in zip(measures.items(), x_shifts, 
+														  styles, colors):
+	y = np.array(popts_m)[:,1]
+	yerr = np.array(perrs_m)[:,1]
+	
+	# average weighted by 1/err^2, and its standard error
+	sq_weighted_avg_x0 = sq_weighted_average(y, yerr)
+	e_sq_weighted_avg_x0 = 1/np.sqrt(np.sum(1/yerr**2))
+	chi2 = np.sum((y - sq_weighted_avg_x0)**2/yerr**2)/(len(y)-1)
+	print("{}: weighted average x0 = {:.0f} +/- {:.0f} kHz^2, reduced chi2 = {:.2f}, unweighted mean = {:.0f}".format(
+		measure, sq_weighted_avg_x0, e_sq_weighted_avg_x0, chi2, y.mean()))
+	
+	label = "{}: {:.0f}({:.0f})".format(measure, sq_weighted_avg_x0, e_sq_weighted_avg_x0) + r" kHz$^2$"
+	on_scale = y < plot_max
+	plt.errorbar((x + x_shift)[on_scale], y[on_scale], yerr=yerr[on_scale], label=label, **sty)
+	for x_off, y_off, yerr_off in zip(x[~on_scale], y[~on_scale], yerr[~on_scale]):
+		print("{}: x0 = {:.0f} +/- {:.0f} at ToTF = {} is off scale".format(measure, y_off, yerr_off, x_off))
+		plt.annotate("{} off scale".format(measure), xy=(x_off + x_shift, plot_max), 
+			   xytext=(x_off + x_shift + 0.015, 0.9*plot_max), color=color, ha='left', va='top',
+			   arrowprops=dict(arrowstyle='->', color=color))
+	plt.axhline(sq_weighted_avg_x0, linestyle='--', color=color)
 
-y_avg = Offset(x_avg, *popt)
-e_y_avg = perr[0,0]
-
-print("Average 1/e Omega Rabi^2 is {:.0f}+/-{:.0f} kHz^2".format(y_avg, e_y_avg))
-label =  "{:.0f}+/-{:.0f}".format(y_avg, e_y_avg) + r" kHz$^2$"
-
-plt.errorbar(x, y, yerr=yerr, **styles[0])
-plt.plot(x, np.ones(len(x))*Offset(x, *popt), '--', label=label)
 plt.xlabel(r"Temperature, $T$ $[T_F]$")
 plt.ylabel(r"1/e Power $\Omega_R^2$ [kHz$^2$]")
-plt.legend()
+plt.ylim(0, plot_max)
+plt.legend(title='Weighted average')
 plt.show()
-
-			 

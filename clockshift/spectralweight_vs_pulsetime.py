@@ -44,7 +44,12 @@ def VVA_to_Vpp(VVA):
 
 def saturation_scale(x, t):
 	""" x is OmegaR^2 and x0 is fit 1/e Omega_R^2 """
-	x0 = 5211
+	# from the state b (c5) loss only: average of the fits at each temperature, weighted by
+	# 1/err^2. See the last plot of rf_saturation_analysis/dimer_saturation_curves.py
+	x0 = 5462
+	# old value, from the ratio transfer method (unweighted mean of the fits at each
+	# temperature). The weighted average of those fits is 5096(482)
+	# x0 = 5211
 	t0 = 0.010
 	x = x*t**2
 	x0 = x0*t0**2

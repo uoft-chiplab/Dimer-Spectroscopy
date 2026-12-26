@@ -75,8 +75,18 @@ with open(os.path.join(dimer_data_path, dimer_file), 'rb') as f:
 dimer_data = [dimer_data[0], dimer_data[2]]
 		
 # chosen average saturation Rabi
-OmegaRabi2 = 3272
-e_OmegaRabi2 = 136
+# 1/e saturation Omega_R^2 [kHz^2] from the state b (c5) loss only: average of the fits at
+# each temperature, weighted by 1/err^2. See the last plot of
+# rf_saturation_analysis/dimer_saturation_curves.py
+OmegaRabi2 = 5462
+e_OmegaRabi2 = 314
+# old values, from the ratio transfer method (unweighted mean of the fits at each
+# temperature, with its standard error). The weighted average of those fits is 5096(482)
+# OmegaRabi2 = 5211
+# e_OmegaRabi2 = 216
+# older values, from before the phaseO to micrO rf calibration correction
+# OmegaRabi2 = 3272
+# e_OmegaRabi2 = 136
 
 for i, data in enumerate(dimer_data):
 	df = data['df']

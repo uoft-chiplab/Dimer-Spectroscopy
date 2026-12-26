@@ -115,8 +115,15 @@ e_RabiperVpp_43MHz_2025 = RabiperVpp_43MHz_2025 * np.sqrt(\
 			  (e_RabiperVpp_47MHz_2025/RabiperVpp_47MHz_2025)**2 +
 			  (e_RabiperVpp_47MHz_2024/RabiperVpp_47MHz_2024)**2)
 # this is about 0.35
-dimer_x0 = 5211 
-e_dimer_x0 = 216
+# 1/e saturation Omega_R^2 [kHz^2] from the state b (c5) loss only: average of the fits at
+# each temperature, weighted by 1/err^2. See the last plot of
+# rf_saturation_analysis/dimer_saturation_curves.py
+dimer_x0 = 5462
+e_dimer_x0 = 314
+# old values, from the ratio transfer method (unweighted mean of the fits at each
+# temperature, with its standard error). The weighted average of those fits is 5096(482)
+# dimer_x0 = 5211
+# e_dimer_x0 = 216
 
 HFT_x0 = 924
 e_HFT_x0 = 93
