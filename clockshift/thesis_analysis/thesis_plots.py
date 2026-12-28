@@ -150,7 +150,7 @@ ac_colors = [okabe_ito['orange'], okabe_ito['black']] # a+c loss
 img_colors = [okabe_ito['blue'], okabe_ito['orange']] # imaging saturation
 ls_color = '#7F7F7F' # scaled dimer spectrum
 ls_gauss_color = okabe_ito['orange'] # Gaussian fit to it
-ls_FD_color = okabe_ito['blue'] # second definition of the Fermi-Dirac lineshape
+ls_FD_color = okabe_ito['blue'] # Fermi-Dirac lineshape without the convolution
 # saturation curves are colored by temperature, with the same scale in both plots. The
 # palest 15% of inferno is cut off, since it is hard to see on white
 sat_cmap = LinearSegmentedColormap.from_list('inferno_cut', plt.get_cmap('inferno')(np.linspace(0, 0.85, 256)))
@@ -563,23 +563,31 @@ def FD_spectrum(x, ToTF, FD_type=ls_FD_type):
 		raise ValueError("ls_FD_type must be 'original' or 'pair energy'")
 	return (1-w)*P(distRAv[i-1]) + w*P(distRAv[i])
 
-def FD_gaussian_lineshape(ToTF, sigma, xmax=8, dx=0.005):
+def MB_spectrum(x, ToTF):
 	"""
-	Area-normalized convolution of FD_spectrum with a Gaussian, as a function of x in EF.
-	sigma = 0 gives FD_spectrum alone.
+	High temperature limit of the 'pair energy' FD_spectrum, for a Maxwell-Boltzmann gas. Same
+	as lsMB_fixedEb in acdimer_lineshape_fit_working.py, with its width set to the temperature.
+	"""
+	E = np.clip(-x, 0, None)
+	return np.sqrt(E)*np.exp(-E/ToTF)
+
+def convolved_lineshape(ToTF, sigma, spectrum=FD_spectrum, xmax=8, dx=0.005):
+	"""
+	Area-normalized convolution of a spectrum with a Gaussian, as a function of x in EF.
+	sigma = 0 gives the spectrum alone.
 	"""
 	n = int(round(xmax/dx))
 	x = np.arange(-n, n+1)*dx
-	FD = FD_spectrum(x, ToTF)
-	conv = FD/(FD.sum()*dx)
+	conv = spectrum(x, ToTF)
+	conv = conv/(conv.sum()*dx)
 	if sigma > 0:
 		gauss = gaussian(x, 1, 0, sigma)
 		conv = np.convolve(conv, gauss/(gauss.sum()*dx), 'same')*dx
 	return lambda xs: np.interp(xs, x, conv)
 
-def fit_lineshape(x, y, yerr, sigma):
+def fit_lineshape(x, y, yerr, sigma, spectrum=FD_spectrum):
 	""" fit amplitude and center for a fixed Gaussian width. Returns the function, popt, perr, chi2 """
-	lineshape = FD_gaussian_lineshape(ls_ToTF, sigma)
+	lineshape = convolved_lineshape(ls_ToTF, sigma, spectrum)
 	func = lambda x, A, x0: A*lineshape(x-x0)
 	best = None
 	# narrow lineshapes have local minima in x0, so scan guesses around the highest point
@@ -610,6 +618,11 @@ print(f'OmegaR/2pi = {ls_OmegaR/(2*np.pi*1e3):.2f} kHz')
 print_fit('Scaled dimer spectrum', ['A [1e-3 EF]', 'x0 [EF]'], popt, perr, chi2, len(x)-len(popt))
 print(f'  x0 = {popt[1]*ls_EF/1e3:.4f} +/- {perr[1]*ls_EF/1e3:.4f} MHz')
 
+# high temperature lineshape for comparison (printed, not plotted), with the same T/TF and Gaussian width
+_, popt_MB, perr_MB, chi2_MB = fit_lineshape(x, y, yerr, ls_sigma, MB_spectrum)
+print_fit('Maxwell-Boltzmann', ['A [1e-3 EF]', 'x0 [EF]'], popt_MB, perr_MB, chi2_MB, len(x)-len(popt_MB))
+print(f'  x0 = {popt_MB[1]*ls_EF/1e3:.4f} +/- {perr_MB[1]*ls_EF/1e3:.4f} MHz')
+
 # generic Gaussian for comparison, with a free width
 popt_g, pcov_g = curve_fit(gaussian, x, y, sigma=yerr, p0=[y.max(), x[np.argmax(y)], 0.5])
 print_fit('Gaussian', ['A [1e-3]', 'x0 [EF]', 'sigma [EF]'], popt_g, np.sqrt(np.diag(pcov_g)),
@@ -619,8 +632,10 @@ ls_style = make_styles([ls_color])[0]
 fig_ls, ax = plt.subplots(figsize=(fig_width, 8/10*fig_width))
 xx = np.linspace(x.min()-0.3, x.max()+0.3, 500)
 ax.errorbar(x, y, yerr=yerr, ms=4, **ls_style)
-ax.plot(xx, scaled_lineshape(xx, *popt), '-', color='black', zorder=5, label='FD conv.')
-ax.plot(xx, gaussian(xx, *popt_g), '--', color=ls_gauss_color, zorder=6, label='Gaussian')
+# same area and threshold as the fit, but without the convolution
+ax.plot(xx, popt[0]*convolved_lineshape(ls_ToTF, 0)(xx-popt[1]), '-.', color=ls_FD_color, zorder=4, label='FD')
+ax.plot(xx, gaussian(xx, *popt_g), '--', color=ls_gauss_color, zorder=5, label='Gaussian')
+ax.plot(xx, scaled_lineshape(xx, *popt), '-', color='black', zorder=6, label='FD conv.')
 ax.axhline(0, color='gray', linestyle='--', linewidth=0.5, zorder=0)
 ax.set(xlabel=r'Detuning from 12-resonance $\tilde{\omega}$ [$E_F$]',
 	   ylabel=r'Scaled transfer $\widetilde{\Gamma} \times 10^3$', xlim=[xx[0], xx[-1]], ylim=[-5, 16])
