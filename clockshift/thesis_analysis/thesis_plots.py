@@ -8,6 +8,9 @@ Dimer loss plots for thesis:
 	5. HFT saturation curves, with their linear response
 	6. a+c p-wave inelastic spin loss vs. hold time, fit to exponential decays
 	7. imaging saturation calibration
+	8. dimer spectrum in scaled units, fit to a Fermi-Dirac lineshape and a Gaussian
+	9. chi^2 of that lineshape fit vs. the Gaussian width in the convolution
+	10. the Fermi-Dirac lineshape by itself, without the convolution
 
 Data is in clockshift/thesis_data/, except for the saturation curves, which are the saved
 fits in clockshift/rf_saturation_analysis/saturation_data/, the a+c loss, which is in
@@ -32,6 +35,7 @@ img_path = os.path.join(root, 'data', 'imaging_saturation')
 fig_path = os.path.join(proj_path, 'figures')
 
 from data_class import Data
+from clockshift.pwave_fd_interp import distRAv, TTFs # Fermi-Dirac distributions, Ben Olsen
 from scipy.optimize import curve_fit
 from library import generate_plt_styles, paper_settings
 import numpy as np
@@ -109,6 +113,24 @@ img_min_counts = 1000 # only fit shots with more light than this
 img_min_scan = [0, 500, 1000, 1500, 2000] # thresholds for the plot of I_sat vs. threshold
 img_measures = {'ROIsum':'ROI sum', 'Li.nfit':'Fitted N'}
 
+# scaled dimer spectrum, from the same run as the sample spectrum (spec_file). The gas parameters
+# are in dimer_metadata_file.xlsx, and agree with the UShots taken just before (2024-07-17_G:
+# EF = 13.27(4) kHz, T/TF = 0.337(2), T = 4.47(4) kHz)
+ls_EF = 13.3 # kHz
+ls_ToTF = 0.34 # so T = 4.5 kHz
+ls_res_freq = 47.2227 # MHz, 12-resonance at 202.14 G
+ls_trf = 640e-6 # s
+ls_VVA = 1.45
+ls_RabiperVpp = 14.44/0.656 # kHz/Vpp, 43 MHz calibration from 2024-09-25
+ls_sigma = 0.25 # EF, standard deviation of the Gaussian in the convolution. Was 0.4 with 'original'
+# How the tabulated P(q), where q = |k1-k2|/2 in kF for two atoms at the same position, is turned
+# into a spectrum at detuning -E:
+#	'original': E = q^2 and P(q), as in acdimer_lineshape_fit_pulseconvolve_FDgauss.py
+#	'pair energy': E = hbar^2 q^2/m = 2q^2 in EF, with P(q) dq converted to P(E) dE
+# 'original' is wrong, and is only kept for comparison. See FD_lineshape_note.md
+ls_FD_type = 'pair energy'
+ls_sigma_scan = np.arange(0, 1.01, 0.2) # EF, widths for the plot of chi^2 vs. width
+
 ### plot settings
 plt.rcdefaults()
 plt.rcParams.update(paper_settings) # from library.py
@@ -126,6 +148,9 @@ colors = [okabe_ito['vermillion'], okabe_ito['blue']] # b+c to ac and sample spe
 osc_colors = [okabe_ito['green'], okabe_ito['purple']] # saturated oscillation
 ac_colors = [okabe_ito['orange'], okabe_ito['black']] # a+c loss
 img_colors = [okabe_ito['blue'], okabe_ito['orange']] # imaging saturation
+ls_color = '#7F7F7F' # scaled dimer spectrum
+ls_gauss_color = okabe_ito['orange'] # Gaussian fit to it
+ls_FD_color = okabe_ito['blue'] # second definition of the Fermi-Dirac lineshape
 # saturation curves are colored by temperature, with the same scale in both plots. The
 # palest 15% of inferno is cut off, since it is hard to see on white
 sat_cmap = LinearSegmentedColormap.from_list('inferno_cut', plt.get_cmap('inferno')(np.linspace(0, 0.85, 256)))
@@ -513,5 +538,129 @@ for i, (name, label) in enumerate(img_measures.items()):
 ax.set(xlabel='Fit minimum threshold', ylabel=Isat_label + ' [counts]')
 ax.legend(frameon=False, loc='upper right')
 save_fig(fig_img, 'imaging_saturation')
+
+
+###
+### dimer spectrum in scaled units, fit to a Fermi-Dirac lineshape
+###
+def FD_spectrum(x, ToTF, FD_type=ls_FD_type):
+	"""
+	Spectrum of a trapped 3D Fermi gas vs. detuning x in EF from the dimer resonance, not
+	normalized. See ls_FD_type for the two definitions. Interpolated between the tabulated T/TF.
+	"""
+	i = np.clip(np.searchsorted(TTFs, ToTF), 1, len(TTFs)-1)
+	w = (ToTF - TTFs[i-1])/(TTFs[i] - TTFs[i-1])
+	E = np.clip(-x, 0, None)
+	if FD_type == 'original':
+		q = np.sqrt(E)
+		P = lambda dist: dist(q)
+	elif FD_type == 'pair energy':
+		# P(E) is proportional to P(q)/q. P(q)/q^2 is interpolated since it is flat at small q,
+		# where interpolating P(q) itself would give a false step at threshold
+		q = np.sqrt(E/2)
+		P = lambda dist: q*np.interp(q, dist.x[1:], dist.y[1:]/dist.x[1:]**2)
+	else:
+		raise ValueError("ls_FD_type must be 'original' or 'pair energy'")
+	return (1-w)*P(distRAv[i-1]) + w*P(distRAv[i])
+
+def FD_gaussian_lineshape(ToTF, sigma, xmax=8, dx=0.005):
+	"""
+	Area-normalized convolution of FD_spectrum with a Gaussian, as a function of x in EF.
+	sigma = 0 gives FD_spectrum alone.
+	"""
+	n = int(round(xmax/dx))
+	x = np.arange(-n, n+1)*dx
+	FD = FD_spectrum(x, ToTF)
+	conv = FD/(FD.sum()*dx)
+	if sigma > 0:
+		gauss = gaussian(x, 1, 0, sigma)
+		conv = np.convolve(conv, gauss/(gauss.sum()*dx), 'same')*dx
+	return lambda xs: np.interp(xs, x, conv)
+
+def fit_lineshape(x, y, yerr, sigma):
+	""" fit amplitude and center for a fixed Gaussian width. Returns the function, popt, perr, chi2 """
+	lineshape = FD_gaussian_lineshape(ls_ToTF, sigma)
+	func = lambda x, A, x0: A*lineshape(x-x0)
+	best = None
+	# narrow lineshapes have local minima in x0, so scan guesses around the highest point
+	for x0 in x[np.argmax(y)] + np.arange(-0.5, 1.51, 0.25):
+		popt, pcov = curve_fit(func, x, y, sigma=yerr, p0=[y.max(), x0])
+		chi2 = np.sum(((y - func(x, *popt))/yerr)**2)
+		if best is None or chi2 < best[3]:
+			best = func, popt, np.sqrt(np.diag(pcov)), chi2
+	return best
+
+# Rabi frequency in rad/s
+cal = pd.read_csv(os.path.join(root, 'data', 'VVAtoVpp_square_43p2MHz.txt'), sep='\t', skiprows=1,
+				  names=['VVA', 'Vpp'])
+ls_OmegaR = 2*np.pi*1e3*ls_RabiperVpp*np.interp(ls_VVA, cal['VVA'], cal['Vpp'])
+
+# transfer is half of the fractional state 2 (c5) loss, as for alpha_d,2 above. Scaled transfer
+# is EF*alpha/(hbar*pi*OmegaR^2*trf), as in GammaTilde in HFT_dimer_bg_analysis.py. Plotted x 10^3
+data = load_loss('dimer_sample_spec', spec_file, 'freq', lambda x: outside(x, spec_resonance),
+				 pool_all=spec_pooled_errors)
+to_scaled = 1e3 * alpha_scale['c5'] * 2*ls_EF*1e3/(ls_OmegaR**2*ls_trf)
+x = (data['freq'].to_numpy() - ls_res_freq)*1e3/ls_EF
+y = data['loss_c5'].to_numpy()*to_scaled
+yerr = data['em_loss_c5'].to_numpy()*to_scaled
+
+scaled_lineshape, popt, perr, chi2 = fit_lineshape(x, y, yerr, ls_sigma)
+residuals = y - scaled_lineshape(x, *popt)
+print(f'OmegaR/2pi = {ls_OmegaR/(2*np.pi*1e3):.2f} kHz')
+print_fit('Scaled dimer spectrum', ['A [1e-3 EF]', 'x0 [EF]'], popt, perr, chi2, len(x)-len(popt))
+print(f'  x0 = {popt[1]*ls_EF/1e3:.4f} +/- {perr[1]*ls_EF/1e3:.4f} MHz')
+
+# generic Gaussian for comparison, with a free width
+popt_g, pcov_g = curve_fit(gaussian, x, y, sigma=yerr, p0=[y.max(), x[np.argmax(y)], 0.5])
+print_fit('Gaussian', ['A [1e-3]', 'x0 [EF]', 'sigma [EF]'], popt_g, np.sqrt(np.diag(pcov_g)),
+		  np.sum(((y - gaussian(x, *popt_g))/yerr)**2), len(x)-len(popt_g))
+
+ls_style = make_styles([ls_color])[0]
+fig_ls, ax = plt.subplots(figsize=(fig_width, 8/10*fig_width))
+xx = np.linspace(x.min()-0.3, x.max()+0.3, 500)
+ax.errorbar(x, y, yerr=yerr, ms=4, **ls_style)
+ax.plot(xx, scaled_lineshape(xx, *popt), '-', color='black', zorder=5, label='FD conv.')
+ax.plot(xx, gaussian(xx, *popt_g), '--', color=ls_gauss_color, zorder=6, label='Gaussian')
+ax.axhline(0, color='gray', linestyle='--', linewidth=0.5, zorder=0)
+ax.set(xlabel=r'Detuning from 12-resonance $\tilde{\omega}$ [$E_F$]',
+	   ylabel=r'Scaled transfer $\widetilde{\Gamma} \times 10^3$', xlim=[xx[0], xx[-1]], ylim=[-5, 16])
+ax.tick_params(axis='x', which='both', top=False) # the top axis has its own ticks
+ax_MHz = ax.secondary_xaxis('top', functions=(lambda x: x*ls_EF/1e3, lambda x: x*1e3/ls_EF))
+ax_MHz.set_xlabel(r'Detuning $\omega$ [MHz]')
+ax_MHz.set_xticks(np.arange(-4.02, -3.95, 0.02))
+
+ax_res = ax.inset_axes([0.1, 0.6, 0.3, 0.27])
+ax_res.errorbar(x, residuals, yerr=yerr, **{**ls_style, 'ms':2, 'elinewidth':0.5, 'capsize':0, 'mew':0.5})
+ax_res.axhline(0, color='black', linestyle='-', linewidth=0.5)
+ax_res.tick_params(labelsize=font_size-2)
+ax_res.set_title('Residuals', fontsize=font_size-1, pad=3)
+ax.legend(frameon=False, loc='upper right')
+save_fig(fig_ls, 'dimer_scaled_spectrum')
+
+# chi^2 vs. the Gaussian width in the convolution, refitting amplitude and center each time
+print('Lineshape fit vs. Gaussian width')
+chi2s = []
+for sigma in ls_sigma_scan:
+	_, popt, perr, chi2 = fit_lineshape(x, y, yerr, sigma)
+	chi2s.append(chi2/(len(x)-len(popt)))
+	print(f'  sigma = {sigma:.1f} EF: reduced chi2 = {chi2s[-1]:.2f}, x0 = {popt[1]:.2f} +/- {perr[1]:.2f} EF')
+fig_ls_chi2, ax = plt.subplots(figsize=(fig_width, 6/10*fig_width))
+ax.plot(ls_sigma_scan, chi2s, ms=5, **ls_style)
+ax.set(xlabel=r'Gaussian width $\sigma$ [$E_F$]', ylabel=r'Reduced $\chi^2$')
+save_fig(fig_ls_chi2, 'dimer_scaled_spectrum_chi2')
+
+# lineshape by itself, without the convolution, for both definitions
+FD_labels = {'original':'Original', 'pair energy':'Corrected'}
+fig_FD, ax = plt.subplots(figsize=(fig_width, 6/10*fig_width))
+xx = np.linspace(-3, 0.5, 3501)
+for FD_type, ls, color in zip(['original', 'pair energy'], ['-', '--'], ['black', ls_FD_color]):
+	yy = FD_spectrum(xx, ls_ToTF, FD_type)
+	yy = yy/np.trapezoid(yy, xx)
+	print(f'FD lineshape, {FD_type}: peak at {xx[np.argmax(yy)]:.2f} EF, mean {np.trapezoid(xx*yy, xx):.2f} EF')
+	ax.plot(xx, yy, ls, color=color, label=FD_labels[FD_type])
+ax.set(xlabel=r'Detuning from threshold $\tilde{\omega} - \tilde{\omega}_0$ [$E_F$]',
+	   ylabel='FD lineshape [$1/E_F$]', xlim=[xx[0], xx[-1]], ylim=[0, None])
+ax.legend(frameon=False, loc='upper left')
+save_fig(fig_FD, 'dimer_FD_lineshape')
 
 plt.show()
