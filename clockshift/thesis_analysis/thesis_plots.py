@@ -8,7 +8,7 @@ Dimer loss plots for thesis:
 	5. HFT saturation curves, with their linear response
 	6. a+c p-wave inelastic spin loss vs. hold time, fit to exponential decays
 	7. imaging saturation calibration
-	8. dimer spectrum in scaled units, fit to a Fermi-Dirac lineshape and a Gaussian
+	8. dimer spectrum in scaled units, fit to a Fermi-Dirac lineshape
 	9. chi^2 of that lineshape fit vs. the Gaussian width in the convolution
 	10. the Fermi-Dirac lineshape by itself, without the convolution
 
@@ -617,16 +617,19 @@ residuals = y - scaled_lineshape(x, *popt)
 print(f'OmegaR/2pi = {ls_OmegaR/(2*np.pi*1e3):.2f} kHz')
 print_fit('Scaled dimer spectrum', ['A [1e-3 EF]', 'x0 [EF]'], popt, perr, chi2, len(x)-len(popt))
 print(f'  x0 = {popt[1]*ls_EF/1e3:.4f} +/- {perr[1]*ls_EF/1e3:.4f} MHz')
+# dimer spectral weight as a fraction of 1. The 2 is there because the scaled transfer of the
+# full spectrum integrates to 1/2. A is the area of the lineshape, in units of 1e-3 EF
+print(f'  Id = 2A = {2e-3*popt[0]:.4f} +/- {2e-3*perr[0]:.4f} (fit error only)')
 
 # high temperature lineshape for comparison (printed, not plotted), with the same T/TF and Gaussian width
 _, popt_MB, perr_MB, chi2_MB = fit_lineshape(x, y, yerr, ls_sigma, MB_spectrum)
 print_fit('Maxwell-Boltzmann', ['A [1e-3 EF]', 'x0 [EF]'], popt_MB, perr_MB, chi2_MB, len(x)-len(popt_MB))
 print(f'  x0 = {popt_MB[1]*ls_EF/1e3:.4f} +/- {perr_MB[1]*ls_EF/1e3:.4f} MHz')
 
-# generic Gaussian for comparison, with a free width
-popt_g, pcov_g = curve_fit(gaussian, x, y, sigma=yerr, p0=[y.max(), x[np.argmax(y)], 0.5])
-print_fit('Gaussian', ['A [1e-3]', 'x0 [EF]', 'sigma [EF]'], popt_g, np.sqrt(np.diag(pcov_g)),
-		  np.sum(((y - gaussian(x, *popt_g))/yerr)**2), len(x)-len(popt_g))
+# generic Gaussian for comparison, with a free width. To use it, uncomment this and its line in the plot
+#popt_g, pcov_g = curve_fit(gaussian, x, y, sigma=yerr, p0=[y.max(), x[np.argmax(y)], 0.5])
+#print_fit('Gaussian', ['A [1e-3]', 'x0 [EF]', 'sigma [EF]'], popt_g, np.sqrt(np.diag(pcov_g)),
+#		  np.sum(((y - gaussian(x, *popt_g))/yerr)**2), len(x)-len(popt_g))
 
 ls_style = make_styles([ls_color])[0]
 fig_ls, ax = plt.subplots(figsize=(fig_width, 8/10*fig_width))
@@ -634,7 +637,7 @@ xx = np.linspace(x.min()-0.3, x.max()+0.3, 500)
 ax.errorbar(x, y, yerr=yerr, ms=4, **ls_style)
 # same area and threshold as the fit, but without the convolution
 ax.plot(xx, popt[0]*convolved_lineshape(ls_ToTF, 0)(xx-popt[1]), '-.', color=ls_FD_color, zorder=4, label='FD')
-ax.plot(xx, gaussian(xx, *popt_g), '--', color=ls_gauss_color, zorder=5, label='Gaussian')
+#ax.plot(xx, gaussian(xx, *popt_g), '--', color=ls_gauss_color, zorder=5, label='Gaussian')
 ax.plot(xx, scaled_lineshape(xx, *popt), '-', color='black', zorder=6, label='FD conv.')
 ax.axhline(0, color='gray', linestyle='--', linewidth=0.5, zorder=0)
 ax.set(xlabel=r'Detuning from 12-resonance $\tilde{\omega}$ [$E_F$]',

@@ -20,7 +20,32 @@ For an ideal Fermi gas in a harmonic trap, with position $r$ in Thomas-Fermi rad
 $$f(k, r) = \frac{1}{e^{(k^2 + r^2 - \mu)/t} + 1}, \qquad
 3\int_0^\infty \frac{\epsilon^2 \, d\epsilon}{e^{(\epsilon-\mu)/t} + 1} = 1,$$
 
-where the second equation sets $\mu$. For two atoms at the same position, with total momentum
+where the second equation sets $\mu$.
+
+This is the usual $1/(e^{(E-\mu)/k_BT} + 1)$. In a trap, the energy of an atom is kinetic plus
+potential,
+
+$$E = \frac{\hbar^2k^2}{2m} + \frac{1}{2}m\omega^2r^2.$$
+
+Dividing by $E_F = \hbar^2k_F^2/2m = \frac{1}{2}m\omega^2R_{TF}^2$, which defines both $k_F$ and the
+Thomas-Fermi radius $R_{TF}$, gives
+
+$$\frac{E}{E_F} = \left(\frac{k}{k_F}\right)^2 + \left(\frac{r}{R_{TF}}\right)^2
+\;\rightarrow\; k^2 + r^2, \qquad \frac{k_BT}{E_F} = t,$$
+
+so $(E-\mu)/k_BT = (k^2 + r^2 - \mu)/t$, with $\mu$ also in $E_F$. If the trap frequencies differ,
+each axis is scaled by its own $R_{TF}$ and the result is the same.
+
+Treating $k$ and $r$ as independent is the local density approximation, valid when
+$E_F \gg \hbar\omega$. Grouping the terms as $k^2 - (\mu - r^2)$ shows what it means: at each
+position the gas is a uniform Fermi gas with local chemical potential $\mu(r) = \mu - r^2$, highest
+at the trap centre.
+
+The equation for $\mu$ says that the atoms add up to $N$ per spin state. The $\epsilon^2$ is the
+density of states of a 3D harmonic trap, $\epsilon^2/2(\hbar\omega)^3$, and the 3 comes from
+$E_F = (6N)^{1/3}\hbar\omega$.
+
+For two atoms at the same position, with total momentum
 $\mathbf{K}$ and relative momentum $\mathbf{q} = (\mathbf{k}_1 - \mathbf{k}_2)/2$,
 
 $$P(q) \propto q^2 \int r^2 dr \int d^3K \;
@@ -41,6 +66,39 @@ $$S(-E) \propto \frac{P(q)}{q}, \qquad q = \sqrt{E/2}.$$
 $S$ is zero above threshold, rises as $\sqrt{E}$ just below it, and has a long tail to lower
 frequency. At $T/T_F = 0.34$ it peaks at $-0.24\,E_F$ and has a mean of about $-0.65\,E_F$.
 
+## Why it has this shape
+
+**The distribution itself.** Two identical fermions cannot share a state, so $f$ can never exceed 1.
+At $T = 0$ the atoms fill every state up to the Fermi energy and none above it, so $f$ is a step.
+Temperature can only move atoms within about $t$ of the step, because deeper atoms have no empty
+states nearby. The step becomes a smooth edge of width about $t$. Far above the edge $f \ll 1$, the
+exclusion no longer matters, and $f \to e^{-(\epsilon-\mu)/t}$, the Maxwell-Boltzmann result.
+
+At $T/T_F = 0.34$ we are in between. From the equation in step 1, $\mu = 0.63\,E_F$, so at the trap
+centre $f = 0.86$ at $k = 0$ and $0.25$ at $k = k_F$. The states are still nearly full at low
+momentum, but the edge is very smooth.
+
+**The spectrum.** Each feature of $S$ comes from a different part of this:
+
+- **Sharp edge at threshold.** Pair energy cannot be negative, so there is nothing above threshold.
+- **$\sqrt{E}$ rise.** The number of relative momentum states near $q$ grows as $q^2 dq$, which is
+  $\sqrt{E}\,dE$. This is only phase space and is the same for any gas. Few pairs are nearly at rest,
+  so the spectrum starts from zero even though low momentum states are the fullest.
+- **Peak at $-0.24\,E_F$.** This is where the growing number of states is balanced by the falling
+  occupation.
+- **Tail to low frequency.** Fast pairs need atoms from the thermal edge of $f$. Well past the edge,
+  $S \to \sqrt{E}\,e^{-E/t}$. At moderate $E$ the tail falls more slowly than this (as about
+  $\sqrt{E}\,e^{-2.2E}$ for $E$ between 0.5 and 1, against $e^{-2.9E}$ for MB), because the filled
+  states at low momentum push atoms to higher momentum.
+- **No visible Fermi edge.** Even at $T = 0$ the step in $f$ would not give a step in $S$. Pairs have
+  many combinations of $\mathbf{k}_1$ and $\mathbf{k}_2$ for the same $q$, and the local Fermi
+  momentum falls from the centre of the trap to its edge. Both smear the step out.
+
+**The mean energy.** At $T = 0$, exclusion alone gives a mean pair energy of $0.44\,E_F$, where a
+classical gas would have zero. At $T/T_F = 0.34$ the mean is $0.65\,E_F$, compared with the classical
+$\tfrac{3}{2}t = 0.51\,E_F$. The difference is the extra energy from Pauli exclusion, and it is why
+the Fermi-Dirac spectrum is wider than the Maxwell-Boltzmann one.
+
 ## 3. Convolve with a Gaussian
 
 $S$ is normalized to unit area and convolved numerically with a unit-area Gaussian:
@@ -58,6 +116,26 @@ $$\widetilde\Gamma(\tilde\omega) = A \, L(\tilde\omega - \tilde\omega_0)$$
 Only $A$ and $\tilde\omega_0$ are free. $A$ is the area of the spectrum, and $\tilde\omega_0$ is the
 threshold, not the peak. For 2024-07-17_J, $A = 13.1(6) \times 10^{-3}\,E_F$ and
 $\tilde\omega_0 = -299.58(3)\,E_F$, or $-3.9844(4)$ MHz.
+
+## Spectral weight
+
+The dimer spectral weight, as a fraction of the total, is twice the area of the spectrum:
+
+$$I_d = 2\int \widetilde\Gamma \, d\tilde\omega = 2A.$$
+
+The 2 is there because $\widetilde\Gamma$ of the full spectrum integrates to 1/2 (`sum_rule` in
+`clockshift/HFT_dimer_bg_analysis.py`). For 2024-07-17_J this gives $I_d = 0.026(1)$. The error is
+from the fit only. There is no saturation correction, and the value depends on the background used
+for $\widetilde\Gamma$, which here is the off-resonant shots of the same run.
+
+For a short square pulse on resonance, the pulse sets the linewidth. The spectrum is then a sinc^2
+with area $\widetilde\Gamma/(t_{rf} E_F/h)$, where $\widetilde\Gamma$ is the peak value, so
+
+$$I_d = \frac{2\,\widetilde\Gamma}{t_{rf} E_F/h} = \frac{4\alpha}{\Omega_{23}^2 t_{rf}^2}.$$
+
+This is the form in `HFT_dimer_bg_analysis.py` and `Figures/Fig2.py`. It should not be used for this
+640 us pulse, where the motion of the atoms sets the linewidth. It would give about 0.003.
+`clockshift/spectralweight_vs_pulsetime.py` leaves out the 2, so its `spectral_weight` is $I_d/2$.
 
 ## High temperature limit
 
