@@ -6,7 +6,7 @@ from the results used in the manuscript Fig. 3 (`Figures/data/Fig3/4shot_results
 ## Summary
 
 - The manuscript error bars only include the errors within each run. Runs at the same temperature
-  differ by much more than that, about 14% in contact.
+  differ by much more than that, about 13% in contact.
 - The thesis plots add this run-to-run scatter to the error of each run. The bins are the same.
 - The contact scatter is not random. It follows `ff`, the correction to the c9 counts, which also
   changed between 2024 and 2025. **This should be understood before the contact values are used.**
@@ -27,7 +27,7 @@ Typical values are 1.7% for contact and 8% for dimer weight.
 
 `Figures/Fig3.py` puts the runs in 16 bins of equal width and plots the weighted mean, with error
 $1/\sqrt{\sum 1/\sigma_i^2}$. This is only right if the runs in a bin agree within their errors. They
-do not. About a quadratic in T/T_F, the reduced chi^2 is 108 for contact and 2.9 for dimer weight. Two consequences:
+do not. About the shape of the theory curve, the reduced chi^2 is 97 for contact and 2.8 for dimer weight. Two consequences:
 
 - The errors are too small. Five runs near T/T_F = 0.33 have contacts from 1.76 to 2.55, and are
   plotted as 1.94(1).
@@ -40,9 +40,10 @@ Also, 9 of the 13 filled temperature bins have a single run, so there is little 
 This is the default, `fig3_errors = 'Paule-Mandel'`. It finds how much extra scatter is needed to explain
 why the runs disagree.
 
-1. Fit a quadratic in T/T_F, $f(T)$, to all 21 runs, separately for contact and for $I_d/k_Fa_{13}$.
-   This takes out the temperature dependence without assuming the theory.
-2. Find the fractional scatter $s$ that gives a reduced chi^2 of 1 (18 degrees of freedom) when added
+1. Fit $f(T) = A\,C_{th}(T)$ to all 21 runs, separately for contact and for $I_d/k_Fa_{13}$. $C_{th}$ is
+   the trap-averaged contact at the T/T_F of each run. This takes out the temperature dependence. Only
+   the shape of the theory matters, since $A$ is free. For dimer weight it assumes $I_d \propto C$.
+2. Find the fractional scatter $s$ that gives a reduced chi^2 of 1 (20 degrees of freedom) when added
    to each error. The fit is repeated with the new errors.
 
 $$\sigma_{i,\mathrm{tot}}^2 = \sigma_i^2 + (s\,f(T_i))^2$$
@@ -50,16 +51,16 @@ $$\sigma_{i,\mathrm{tot}}^2 = \sigma_i^2 + (s\,f(T_i))^2$$
 3. Average the runs in each bin with weights $1/\sigma_{i,\mathrm{tot}}^2$. The error is
    $1/\sqrt{\sum 1/\sigma_{i,\mathrm{tot}}^2}$. Points are at the weighted mean x of their runs.
 
-| Quantity | Scatter $s$, quadratic | With the shape of the theory instead |
+| Quantity | Scatter $s$, theory shape | With a quadratic in T/T_F instead |
 |---|---|---|
-| Contact | 13.8% | 13.4% |
-| Dimer weight | 8.7% | 8.6% |
+| Contact | 13.4% | 13.8% |
+| Dimer weight | 8.6% | 8.7% |
 
-The last column uses the trap-averaged contact with a free amplitude (`fig3_trend = 'theory'`). The two
-agree, so the scatter does not depend on the choice of curve.
+The last column (`fig3_trend = 'quadratic'`) does not use the theory. The two agree, so the scatter does
+not depend on assuming the theory shape.
 
 The scatter is pooled over all runs because most bins have only 1 to 3, too few to measure it bin by
-bin. The point near 0.33 becomes 2.24(14).
+bin. The point near 0.33 becomes 2.24(13).
 
 The contact error bars are mostly this scatter, so they show how well runs repeat and not how
 precisely each one was measured. This should be said in the caption.
@@ -81,8 +82,8 @@ since 9 of the 13 contact points are a single run, and with 2 runs it is uncerta
 
 | Quantity | Pooled SD (8 degrees of freedom) | Paule-Mandel scatter | Error of a run (median) |
 |---|---|---|---|
-| Contact | 14.0% | 13.8% | 1.7% |
-| Dimer weight | 9.6% | 8.7% | 8.2% |
+| Contact | 14.0% | 13.4% | 1.7% |
+| Dimer weight | 9.6% | 8.6% | 8.2% |
 
 The pooled SD already includes the error of each run, and the Paule-Mandel scatter is added to it. For
 contact the two methods agree. For dimer weight the pooled SD gives smaller error bars, because it
@@ -125,7 +126,7 @@ both axes, gives
 $$\ell_d = 102 \pm 4\,(\mathrm{stat}) \pm 8\,(\mathrm{sys})\ a_0.$$
 
 The theory values are 100.5 (CC), 160 (square well) and 207 (zero range). Fitted separately, the runs
-with `ff` = 0.83, 0.88 and 1.13 give 95, 103 and 122. All are well below the square well, but the close
+with `ff` = 0.83, 0.88 and 1.13 give 95, 104 and 122. All are well below the square well, but the close
 agreement with CC partly depends on averaging these groups. See the first concern.
 
 ## Concerns
@@ -141,7 +142,7 @@ agreement with CC partly depends on averaging these groups. See the first concer
 | 1.13 | 7 | Oct-Nov 2024 | 1.07 | 1.21 |
 
 - Undoing `ff` (multiplying the contact by it, which is approximate) brings the groups closer, and
-  the excess scatter drops from 14% to 8%. This suggests that `ff` causes much of the scatter.
+  the excess scatter drops from 13% to 8%. This suggests that `ff` causes much of the scatter.
 - It is not proof. `ff` changed with the date, so anything else that changed between 2024 and 2025
   would look the same.
 - The assumed error of `ff` is 0.02, or about 2% in contact. It is already in the shaded bands, where it
