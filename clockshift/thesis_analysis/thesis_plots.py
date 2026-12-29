@@ -147,9 +147,15 @@ fig2_text_size = 9.5 # labels in the plots. The legend is 1 smaller
 fig2_n_avg = 4 # Id is the mean of this many points, starting from the shortest pulse
 
 # remade manuscript Fig. 3. Errors of the binned points:
-#	'pooled': the run-to-run scatter, pooled over all runs, is added to the error of each run
+#	'Paule-Mandel': the scatter of all runs about fig3_trend, beyond their own errors, is added to the
+#		error of each run in quadrature
+#	'pooled SD': the relative standard deviation of the runs in a T/TF bin, pooled over the bins with
+#		more than one run, is the error of every run. It replaces their own errors
 #	'manuscript': only the errors within each run. Always uses the 'manuscript' bins
-fig3_errors = 'pooled'
+fig3_errors = 'Paule-Mandel'
+# temperature dependence that the Paule-Mandel scatter is measured about: 'quadratic' in T/TF, or
+# 'theory' for the shape of the trap-averaged contact with a free amplitude 
+fig3_trend = 'theory'
 # Bins:
 #	'manuscript': fig3_nbins bins of equal width in the x variable of each plot. Empty ones are skipped
 #	'ToTF groups': runs with T/TF within fig3_bin_width of each other, the same groups in both plots
@@ -830,30 +836,64 @@ runs['a13kF'] = runs['kF']*a13*a0
 runs['y'] = 2*runs['SW_c5']/runs['a13kF']
 runs['e_y'] = 2*runs['e_SW_c5'].abs()/runs['a13kF']
 
-def excess_scatter(y, e_y, trend):
+# bin of each run, in temperature and in contact
+if fig3_bins == 'manuscript':
+	bins_ToTF, bins_C = [np.digitize(runs[x], np.histogram_bin_edges(runs[x], fig3_nbins)[1:-1])
+						 for x in ['ToTF', 'C']]
+elif fig3_bins == 'ToTF groups':
+	# complete linkage merges the closest runs first, and limits the full range of T/TF in a group
+	bins_ToTF = bins_C = fcluster(linkage(runs[['ToTF']], 'complete'), fig3_bin_width, 'distance')
+else:
+	raise ValueError("fig3_bins must be 'manuscript' or 'ToTF groups'")
+
+def excess_scatter(y, e_y, terms):
 	"""
-	Fractional run-to-run scatter about A*trend that has to be added in quadrature to e_y to get a
-	reduced chi^2 of 1. Returns it, A*trend, and the reduced chi^2 without it
+	Paule-Mandel method, for a fit and with a relative scatter: the fractional run-to-run scatter about
+	a linear combination of terms (one per column) that has to be added in quadrature to e_y to get a
+	reduced chi^2 of 1. Returns it, the fit, and the reduced chi^2 without it
 	"""
+	y, e_y = np.asarray(y), np.asarray(e_y)
 	def fit(s):
-		A = 1
-		for _ in range(20): # the errors depend weakly on A
-			w = 1/(e_y**2 + (s*A*trend)**2)
-			A = (w*y*trend).sum()/(w*trend**2).sum()
-		return A, (w*(y - A*trend)**2).sum()/(len(y)-1)
+		yfit = y
+		for _ in range(50): # the errors depend weakly on the fit
+			err = np.hypot(e_y, s*yfit)
+			coeffs = np.linalg.lstsq(terms/err[:, None], y/err, rcond=None)[0]
+			yfit = terms @ coeffs
+		return yfit, (((y - yfit)/err)**2).sum()/(len(y) - terms.shape[1])
 	s = brentq(lambda s: fit(s)[1] - 1, 0, 2) if fit(0)[1] > 1 else 0
-	return s, fit(s)[0]*trend, fit(0)[1]
+	return s, fit(s)[0], fit(0)[1]
 
-# scatter of both quantities at fixed temperature, taking them to follow the shape of the theory
-print('\nContact and dimer spectral weight: excess run-to-run scatter')
-trend = contact_interpolation(runs['ToTF'])
+def pooled_SD(y, bins):
+	"""
+	Relative standard deviation in a bin, pooled over the bins with more than one run. Returns it, the
+	mean of the bin of each run, and the number of degrees of freedom
+	"""
+	groups = y.groupby(bins)
+	rel_var, dof = groups.var()/groups.mean()**2, groups.size() - 1
+	if dof.sum() == 0:
+		raise ValueError("fig3_errors = 'pooled SD' needs bins with more than one run")
+	return np.sqrt((rel_var*dof).sum()/dof.sum()), groups.transform('mean'), dof.sum()
+
+# total error of each run, including the scatter of both quantities at fixed temperature
+ToTF = runs['ToTF'].to_numpy()
+trend_terms = {'quadratic':np.vander(ToTF, 3), 'theory':contact_interpolation(ToTF)[:, None]}[fig3_trend]
+print(f'\nContact and dimer spectral weight, with {fig3_errors} errors')
 for name in ['C', 'y']:
-	scatter, fit, chi2 = excess_scatter(runs[name], runs['e_'+name], trend)
-	runs['e_tot_'+name] = np.hypot(runs['e_'+name], scatter*fit)
-	print(f'  {name}: {100*scatter:.0f}%, median error of a run {100*(runs["e_"+name]/runs[name]).median():.1f}%, '
-		  f'reduced chi2 without it = {chi2:.1f}')
+	if fig3_errors == 'Paule-Mandel':
+		scatter, fit, chi2 = excess_scatter(runs[name], runs['e_'+name], trend_terms)
+		runs['e_tot_'+name] = np.hypot(runs['e_'+name], scatter*fit)
+		print(f'  {name}: {100*scatter:.1f}% scatter about the {fig3_trend} trend, reduced chi2 without it = {chi2:.1f}, '
+			  f'median error of a run {100*(runs["e_"+name]/runs[name]).median():.1f}%')
+	elif fig3_errors == 'pooled SD':
+		scatter, bin_mean, dof = pooled_SD(runs[name], bins_ToTF)
+		runs['e_tot_'+name] = scatter*bin_mean
+		print(f'  {name}: {100*scatter:.1f}% pooled SD, from {dof} degrees of freedom')
+	elif fig3_errors == 'manuscript':
+		runs['e_tot_'+name] = runs['e_'+name]
+	else:
+		raise ValueError("fig3_errors must be 'Paule-Mandel', 'pooled SD' or 'manuscript'")
 
-if fig3_errors == 'pooled':
+if fig3_errors != 'manuscript':
 	def average_runs(bins, x, e_x, y, e_y):
 		""" weighted means of x and y in each bin. T/TF is weighted like C """
 		points = []
@@ -864,26 +904,16 @@ if fig3_errors == 'pooled':
 					   np.sqrt(((w*runs[e_name])**2).groupby(bins).sum()).to_numpy()]
 		return points
 
-	if fig3_bins == 'manuscript':
-		bins_ToTF, bins_C = [np.digitize(runs[x], np.histogram_bin_edges(runs[x], fig3_nbins)[1:-1])
-							 for x in ['ToTF', 'C']]
-	elif fig3_bins == 'ToTF groups':
-		# complete linkage merges the closest runs first, and limits the full range of T/TF in a group
-		bins_ToTF = bins_C = fcluster(linkage(runs[['ToTF']], 'complete'), fig3_bin_width, 'distance')
-	else:
-		raise ValueError("fig3_bins must be 'manuscript' or 'ToTF groups'")
 	contact_points = average_runs(bins_ToTF, 'ToTF', 'e_ToTF', 'C', 'e_tot_C')
 	weight_points = average_runs(bins_C, 'C', 'e_tot_C', 'y', 'e_tot_y')
 	for name, bins in [('T/TF', bins_ToTF), ('C', bins_C)]:
 		counts = runs.groupby(bins).size().tolist()
 		print(f'  {name} plot: {len(counts)} points, with {counts} runs')
-elif fig3_errors == 'manuscript':
+else:
 	x, y, yerr, xerr = bin_data(runs['ToTF'], runs['C'], runs['e_C'], fig3_nbins, xerr=runs['e_ToTF'])
 	contact_points = [x, xerr, y, yerr]
 	x, y, yerr, xerr = bin_data(runs['C'], runs['y'], runs['e_y'], fig3_nbins, xerr=runs['e_C'])
 	weight_points = [x, xerr, y, yerr]
-else:
-	raise ValueError("fig3_errors must be 'pooled' or 'manuscript'")
 
 # contact. The band is the systematic error of the measured contact, drawn on the theory: HFT
 # saturation, Rabi frequency, c9 count calibration, EF (2% from barnu, 1% from imaging, C ~ EF^-1/2),
