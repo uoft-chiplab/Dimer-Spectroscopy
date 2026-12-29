@@ -13,11 +13,13 @@ Dimer loss plots for thesis:
 	10. the Fermi-Dirac lineshape by itself, without the convolution
 	11. dimer spectra for a long and a short pulse, and spectral weight vs. pulse time, remade
 		from panels (b) and (c) of the manuscript Fig. 2 (Figures/Fig2.py)
+	12. contact vs. temperature, remade from panel (a) of the manuscript Fig. 3 (Figures/Fig3.py)
+	13. dimer spectral weight vs. contact, remade from panel (b) of the same figure
 
 Data is in clockshift/thesis_data/, except for the saturation curves, which are the saved
 fits in clockshift/rf_saturation_analysis/saturation_data/, the a+c loss, which is in
 clockshift/data/ac_loss/, the imaging saturation, in clockshift/data/imaging_saturation/, and
-the remade manuscript figure, which uses the saved results in Figures/data/Fig2/
+the remade manuscript figures, which use the saved results in Figures/data/Fig2/ and Fig3/
 """
 # paths
 import os
@@ -36,13 +38,16 @@ sat_path = os.path.join(root, 'rf_saturation_analysis', 'saturation_data')
 ac_path = os.path.join(root, 'data', 'ac_loss')
 img_path = os.path.join(root, 'data', 'imaging_saturation')
 fig2_path = os.path.join(ana_path, 'Figures', 'data', 'Fig2')
+fig3_path = os.path.join(ana_path, 'Figures', 'data', 'Fig3')
 fig_path = os.path.join(proj_path, 'figures')
 
 from data_class import Data
 from clockshift.pwave_fd_interp import distRAv, TTFs # Fermi-Dirac distributions, Ben Olsen
 from Figures.plot_settings import bin_data
-from scipy.optimize import curve_fit
-from library import generate_plt_styles, paper_settings
+from Summary.General.contact_interpolation import contact_interpolation # trap-averaged contact vs. T/TF
+from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.optimize import brentq, curve_fit
+from library import a0, generate_plt_styles, paper_settings
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -138,7 +143,20 @@ ls_sigma_scan = np.arange(0, 1.01, 0.2) # EF, widths for the plot of chi^2 vs. w
 
 # remade manuscript Fig. 2 (b) and (c)
 fig2_EF = {640:0.0133, 10:0.0182} # MHz, for each pulse length in us
+fig2_text_size = 9.5 # labels in the plots. The legend is 1 smaller
 fig2_n_avg = 4 # Id is the mean of this many points, starting from the shortest pulse
+
+# remade manuscript Fig. 3. Errors of the binned points:
+#	'pooled': the run-to-run scatter, pooled over all runs, is added to the error of each run
+#	'manuscript': only the errors within each run. Always uses the 'manuscript' bins
+fig3_errors = 'pooled'
+# Bins:
+#	'manuscript': fig3_nbins bins of equal width in the x variable of each plot. Empty ones are skipped
+#	'ToTF groups': runs with T/TF within fig3_bin_width of each other, the same groups in both plots
+fig3_bins = 'manuscript'
+fig3_nbins = 16
+fig3_bin_width = 0.02 # largest difference in T/TF between any two runs in a group. 0 plots every run
+fig3_font_change = -1 # points, relative to the other plots
 
 ### plot settings
 plt.rcdefaults()
@@ -161,6 +179,7 @@ ls_color = '#7F7F7F' # scaled dimer spectrum
 ls_gauss_color = okabe_ito['orange'] # Gaussian fit to it
 ls_FD_color = okabe_ito['blue'] # Fermi-Dirac lineshape without the convolution
 fig2_colors = [okabe_ito['blue'], '#C1272D', '#8D6E63'] # 640 us, 10 us, other pulses
+fig3_colors = [okabe_ito['vermillion'], okabe_ito['green']] # contact, spectral weight
 # saturation curves are colored by temperature, with the same scale in both plots. The
 # palest 15% of inferno is cut off, since it is hard to see on white
 sat_cmap = LinearSegmentedColormap.from_list('inferno_cut', plt.get_cmap('inferno')(np.linspace(0, 0.85, 256)))
@@ -734,8 +753,8 @@ ax_a.plot(xx_10, yy_10, '-', color=fig2_colors[1])
 ax_a.set(xlabel=r'$\omega$ [MHz]', ylabel=r'$\widetilde{\Gamma} \times 10^3$', xlim=[-4.15, -3.85],
 		 xticks=[-4.1, -4.0, -3.9], yticks=[0, 2, 4, 6, 8])
 # the manuscript has << for the 640 us pulse, but tau_F is only 12 us
-ax_a.text(0.25, 0.8, r'$t_\mathrm{rf} \gg \tau_F$', color=fig2_colors[0], transform=ax_a.transAxes)
-ax_a.text(0.05, 0.36, r'$t_\mathrm{rf} \approx \tau_F$', color=fig2_colors[1], transform=ax_a.transAxes)
+ax_a.text(0.25, 0.8, r'$t_\mathrm{rf} \gg \tau_F$', color=fig2_colors[0], transform=ax_a.transAxes, fontsize=fig2_text_size)
+ax_a.text(0.05, 0.21, r'$t_\mathrm{rf} \approx \tau_F$', color=fig2_colors[1], transform=ax_a.transAxes, fontsize=fig2_text_size)
 
 # (b) spectral weight in 1e-2 vs. tau_F/t_rf. For the two spectra it is from the peak of the
 # fit, Id = 2 Gamma/(t_rf EF), with the relative errors used in the manuscript
@@ -789,12 +808,128 @@ ax_b.annotate('', xy=(popt_Id[1], 0), xytext=(0, 0), zorder=2,
 ax_b.errorbar(Id_df['x'], Id_df['Id'], yerr=Id_df['em_Id'], ms=5, **sty_Id)
 for (x, y, yerr), sty in zip([Id_640, Id_10], [sty_640, sty_10]):
 	ax_b.errorbar([x], [y], yerr=[yerr], ms=5, **sty)
-ax_b.text(0.04, mean_Id + em_Id + 0.05, r'$I_d$', color=fig2_colors[2])
+ax_b.text(0.04, mean_Id + em_Id + 0.05, r'$I_d$', color=fig2_colors[2], fontsize=fig2_text_size)
 ax_b.set(xlabel=r'$\tau_F/t_\mathrm{rf}$', ylabel=r'$4\alpha/\Omega_{23}^2 t_\mathrm{rf}^2 \times 10^2$',
 		 xlim=[-0.1, 2.1], ylim=[-0.1, 2.5], xticks=[0, 0.5, 1, 1.5, 2])
-ax_b.legend(frameon=False, loc='lower right')
+ax_b.legend(frameon=False, loc='lower right', fontsize=fig2_text_size-1)
 for ax, label in zip([ax_a, ax_b], ['(a)', '(b)']):
-	ax.text(0, 1.03, label, transform=ax.transAxes, ha='left', va='bottom')
+	ax.text(0, 1.03, label, transform=ax.transAxes, ha='left', va='bottom', fontsize=fig2_text_size)
 save_fig(fig_Id, 'dimer_spectral_weight')
+
+###
+### contact vs. temperature and dimer spectral weight vs. contact
+###
+# From the manuscript Fig. 3, with the same saved results. Each row is one run, with errors from
+# the scatter of its shots (and for C, from the errors in bg and EF)
+B_field = 202.14 # G
+a13 = 167.6*(1 - 7.2/(B_field - 224.2)) # a0, ac scattering length
+
+runs = pd.read_csv(os.path.join(fig3_path, '4shot_results_testing.csv')).sort_values('ToTF', ignore_index=True)
+runs['a13kF'] = runs['kF']*a13*a0
+# the 2 makes Id a fraction of 1, as in the spectral weight above
+runs['y'] = 2*runs['SW_c5']/runs['a13kF']
+runs['e_y'] = 2*runs['e_SW_c5'].abs()/runs['a13kF']
+
+def excess_scatter(y, e_y, trend):
+	"""
+	Fractional run-to-run scatter about A*trend that has to be added in quadrature to e_y to get a
+	reduced chi^2 of 1. Returns it, A*trend, and the reduced chi^2 without it
+	"""
+	def fit(s):
+		A = 1
+		for _ in range(20): # the errors depend weakly on A
+			w = 1/(e_y**2 + (s*A*trend)**2)
+			A = (w*y*trend).sum()/(w*trend**2).sum()
+		return A, (w*(y - A*trend)**2).sum()/(len(y)-1)
+	s = brentq(lambda s: fit(s)[1] - 1, 0, 2) if fit(0)[1] > 1 else 0
+	return s, fit(s)[0]*trend, fit(0)[1]
+
+# scatter of both quantities at fixed temperature, taking them to follow the shape of the theory
+print('\nContact and dimer spectral weight: excess run-to-run scatter')
+trend = contact_interpolation(runs['ToTF'])
+for name in ['C', 'y']:
+	scatter, fit, chi2 = excess_scatter(runs[name], runs['e_'+name], trend)
+	runs['e_tot_'+name] = np.hypot(runs['e_'+name], scatter*fit)
+	print(f'  {name}: {100*scatter:.0f}%, median error of a run {100*(runs["e_"+name]/runs[name]).median():.1f}%, '
+		  f'reduced chi2 without it = {chi2:.1f}')
+
+if fig3_errors == 'pooled':
+	def average_runs(bins, x, e_x, y, e_y):
+		""" weighted means of x and y in each bin. T/TF is weighted like C """
+		points = []
+		for name, e_name in [(x, e_x), (y, e_y)]:
+			w = 1/runs['e_tot_C' if name in ['ToTF', 'C'] else e_y]**2
+			w = w/w.groupby(bins).transform('sum')
+			points += [(w*runs[name]).groupby(bins).sum().to_numpy(),
+					   np.sqrt(((w*runs[e_name])**2).groupby(bins).sum()).to_numpy()]
+		return points
+
+	if fig3_bins == 'manuscript':
+		bins_ToTF, bins_C = [np.digitize(runs[x], np.histogram_bin_edges(runs[x], fig3_nbins)[1:-1])
+							 for x in ['ToTF', 'C']]
+	elif fig3_bins == 'ToTF groups':
+		# complete linkage merges the closest runs first, and limits the full range of T/TF in a group
+		bins_ToTF = bins_C = fcluster(linkage(runs[['ToTF']], 'complete'), fig3_bin_width, 'distance')
+	else:
+		raise ValueError("fig3_bins must be 'manuscript' or 'ToTF groups'")
+	contact_points = average_runs(bins_ToTF, 'ToTF', 'e_ToTF', 'C', 'e_tot_C')
+	weight_points = average_runs(bins_C, 'C', 'e_tot_C', 'y', 'e_tot_y')
+	for name, bins in [('T/TF', bins_ToTF), ('C', bins_C)]:
+		counts = runs.groupby(bins).size().tolist()
+		print(f'  {name} plot: {len(counts)} points, with {counts} runs')
+elif fig3_errors == 'manuscript':
+	x, y, yerr, xerr = bin_data(runs['ToTF'], runs['C'], runs['e_C'], fig3_nbins, xerr=runs['e_ToTF'])
+	contact_points = [x, xerr, y, yerr]
+	x, y, yerr, xerr = bin_data(runs['C'], runs['y'], runs['e_y'], fig3_nbins, xerr=runs['e_C'])
+	weight_points = [x, xerr, y, yerr]
+else:
+	raise ValueError("fig3_errors must be 'pooled' or 'manuscript'")
+
+# contact. The band is the systematic error of the measured contact, drawn on the theory: HFT
+# saturation, Rabi frequency, c9 count calibration, EF (2% from barnu, 1% from imaging, C ~ EF^-1/2),
+# and the ac loss correction
+sty_C, sty_y = make_styles(fig3_colors)
+sty_C, sty_y = {**sty_C, 'marker':'s'}, {**sty_y, 'marker':'o'} # HFT squares, dimer circles
+fig3_rc = {key:paper_settings[key] + fig3_font_change for key in
+		   ['font.size', 'axes.labelsize', 'xtick.labelsize', 'ytick.labelsize']}
+e_sys_C = np.sqrt((runs['e_sat_scale_HFT']/runs['sat_scale_HFT']).mean()**2
+				  + (runs['e_OmegaR_HFT_kHz2']/runs['OmegaR_HFT_kHz2']).mean()**2
+				  + runs['e_ff'].mean()**2 + (np.hypot(0.02, 0.01)/2)**2)
+xx = np.linspace(0.9*runs['ToTF'].min(), 1.1*runs['ToTF'].max(), 100)
+yy = contact_interpolation(xx)
+e_yy = yy*np.hypot(e_sys_C, np.interp(xx, [0.26, 0.36, 0.6, 1.1], [0.05, 0.06, 0.08, 0.08]))
+
+contact_label = r'Contact $C/Nk_F$'
+with plt.rc_context(fig3_rc):
+	fig_contact, ax = plt.subplots(figsize=(fig_width, 5/10*fig_width))
+	ax.fill_between(xx, yy - e_yy, yy + e_yy, color=fig3_colors[0], alpha=0.3, lw=0)
+	ax.plot(xx, yy, '--', color=fig3_colors[0]) # trap-averaged theory
+	x, xerr, y, yerr = contact_points
+	ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty_C)
+	ax.set(xlabel=r'Temperature $T/T_F$', ylabel=contact_label, xlim=[0.2, 0.85])
+save_fig(fig_contact, 'contact_vs_temperature')
+
+# dimer spectral weight. Theory lines are Id/(kF a13) = C ell_d/(pi a13), with ell_d = 160 a0 for the
+# square well and 32 pi a0 for coupled channels, and C/pi times the open channel fraction for zero range.
+# Each has its slope, line style, color, and the contact where its label starts
+weight_theory = {'z.r.':(0.93/np.pi, ':', 'black', 1.1),
+				 'SqW':(160/(np.pi*a13), '--', okabe_ito['blue'], 1.4),
+				 'CC':(32/a13, '-', okabe_ito['purple'], 2.72)}
+with plt.rc_context(fig3_rc):
+	fig_weight, ax = plt.subplots(figsize=(fig_width, 5/10*fig_width))
+	xx = np.array([0, 1.15*runs['C'].max()])
+	ax.set(xlabel=contact_label, ylabel=r'$I_d/k_Fa_{13}$', xlim=[0, xx[1]], ylim=[0, 0.5])
+	for label, (slope, ls, color, x_text) in weight_theory.items():
+		ax.plot(xx, slope*xx, ls, color=color)
+		ax.text(x_text, slope*x_text + 0.008, label, color=color, ha='left', va='bottom', rotation_mode='anchor',
+				rotation=np.degrees(np.arctan(slope)), transform_rotates_text=True)
+	x, xerr, y, yerr = weight_points
+	ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty_y)
+	ax.tick_params(axis='y', which='both', right=False)
+	mean_a13kF = runs['a13kF'].mean() # the right axis is only exact for the mean kF
+	ax_Id = ax.secondary_yaxis('right', functions=(lambda y: y*mean_a13kF, lambda y: y/mean_a13kF))
+	ax_Id.set_ylabel(r'Dimer weight $I_d$')
+	ax_Id.set_yticks([0, 0.02, 0.04])
+save_fig(fig_weight, 'dimer_weight_vs_contact')
 
 plt.show()
