@@ -146,13 +146,24 @@ fig2_EF = {640:0.0133, 10:0.0182} # MHz, for each pulse length in us
 fig2_text_size = 9.5 # labels in the plots. The legend is 1 smaller
 fig2_n_avg = 4 # Id is the mean of this many points, starting from the shortest pulse
 
-# remade manuscript Fig. 3. Errors of the binned points:
+# remade manuscript Fig. 3. Thermometry of the runs, from the UShots before and after each:
+#	'original': as in the saved results
+#	'reanalyzed': T/TF and EF from fig3_metadata_file. Figures are saved under a separate name
+fig3_thermometry = 'reanalyzed'
+fig3_metadata_file = 'dimer_metadata_2026-12-29.xlsx' # in thesis_data
+# Values that replace those in fig3_metadata_file. UShots N on 2024-11-04 belongs to two runs, since the
+# evaporation was changed during it: the first 20 shots to run M (after) and the rest to run O (before).
+# The reanalysis only has the later, colder shots, so this is an estimate for run M: its original values
+# (0.5096(86), 16.37(10) kHz) times the reanalyzed/original ratio at that T/TF. The ratio is from a linear
+# fit vs. T/TF to that day's other UShots (L, P, Q, S, and the later shots of N): 0.790 for T/TF, 1.024 for EF
+fig3_metadata_fixes = {'2024-11-04_M_e':{'ToTF_f':0.4028, 'ToTF_f_sem':0.0074, 'EF_f':16.77, 'EF_f_sem':0.11}}
+# Errors of the binned points:
 #	'Paule-Mandel': the scatter of all runs about fig3_trend, beyond their own errors, is added to the
 #		error of each run in quadrature
 #	'pooled SD': the relative standard deviation of the runs in a T/TF bin, pooled over the bins with
 #		more than one run, is the error of every run. It replaces their own errors
 #	'manuscript': only the errors within each run. Always uses the 'manuscript' bins
-fig3_errors = 'Paule-Mandel'
+fig3_errors = 'pooled SD'
 # temperature dependence that the Paule-Mandel scatter is measured about: 'quadratic' in T/TF, or
 # 'theory' for the shape of the trap-averaged contact with a free amplitude 
 fig3_trend = 'theory'
@@ -831,6 +842,25 @@ B_field = 202.14 # G
 a13 = 167.6*(1 - 7.2/(B_field - 224.2)) # a0, ac scattering length
 
 runs = pd.read_csv(os.path.join(fig3_path, '4shot_results_testing.csv')).sort_values('ToTF', ignore_index=True)
+runs['ToTF_original'] = runs['ToTF']
+if fig3_thermometry == 'reanalyzed':
+	meta = pd.read_excel(os.path.join(data_path, fig3_metadata_file)).set_index('filename')
+	for run, values in fig3_metadata_fixes.items():
+		meta.loc[run, list(values)] = list(values.values())
+	meta = meta.loc[runs['Run'].str.replace('.dat', '', regex=False)].reset_index() # in the order of runs
+	# mean and errors as in HFT_dimer_bg_analysis.py, with 68% of half the change over the run
+	runs['ToTF'] = (meta['ToTF_i'] + meta['ToTF_f'])/2
+	runs['e_ToTF'] = np.hypot((meta['ToTF_i_sem'] + meta['ToTF_f_sem'])/2, 0.68*(meta['ToTF_f'] - meta['ToTF_i'])/2)
+	EF_ratio = (meta['EF_i'] + meta['EF_f'])/2/1e3/runs['EF'] # kHz to MHz
+	runs['EF'] *= EF_ratio
+	runs['kF'] *= np.sqrt(EF_ratio)
+	# C goes as EF*EF^(-3/2). The final state correction and SW_c5 do not depend on EF. The ac loss
+	# correction in C is kept, since its calibration is in terms of the original T/TF
+	runs[['C', 'e_C']] = runs[['C', 'e_C']].div(np.sqrt(EF_ratio), axis=0)
+	runs = runs.sort_values('ToTF', ignore_index=True)
+elif fig3_thermometry != 'original':
+	raise ValueError("fig3_thermometry must be 'original' or 'reanalyzed'")
+fig3_suffix = '_reanalyzed' if fig3_thermometry == 'reanalyzed' else ''
 runs['a13kF'] = runs['kF']*a13*a0
 # the 2 makes Id a fraction of 1, as in the spectral weight above
 runs['y'] = 2*runs['SW_c5']/runs['a13kF']
@@ -877,7 +907,7 @@ def pooled_SD(y, bins):
 # total error of each run, including the scatter of both quantities at fixed temperature
 ToTF = runs['ToTF'].to_numpy()
 trend_terms = {'quadratic':np.vander(ToTF, 3), 'theory':contact_interpolation(ToTF)[:, None]}[fig3_trend]
-print(f'\nContact and dimer spectral weight, with {fig3_errors} errors')
+print(f'\nContact and dimer spectral weight, with {fig3_thermometry} thermometry and {fig3_errors} errors')
 for name in ['C', 'y']:
 	if fig3_errors == 'Paule-Mandel':
 		scatter, fit, chi2 = excess_scatter(runs[name], runs['e_'+name], trend_terms)
@@ -938,16 +968,18 @@ with plt.rc_context(fig3_rc):
 	fig_contact, ax = plt.subplots(figsize=(fig_width, 5/10*fig_width))
 	ax.fill_between(xx, yy - e_yy, yy + e_yy, color=fig3_colors[0], alpha=0.3, lw=0)
 	ax.plot(xx, yy, '--', color=fig3_colors[0]) # trap-averaged theory
-	# label below the band, along the slope of the theory around it
-	x_text, dx = 0.42, 0.09
+	# label on the side of the band without points, along the slope of the theory around it
+	above = fig3_thermometry == 'reanalyzed'
+	x_text, dx = 0.52 if above else 0.42, 0.09
 	slope = (contact_interpolation(x_text + dx) - contact_interpolation(x_text - dx))/(2*dx)
-	ax.text(x_text, np.interp(x_text, xx, yy - e_yy) - 0.06, 'Trap-averaged pred.', color=fig3_colors[0],
-			ha='center', va='top', rotation_mode='anchor', rotation=np.degrees(np.arctan(slope)),
+	ax.text(x_text, np.interp(x_text, xx, yy + e_yy) + 0.06 if above else np.interp(x_text, xx, yy - e_yy) - 0.06,
+			'Trap-averaged pred.', color=fig3_colors[0],
+			ha='center', va='bottom' if above else 'top', rotation_mode='anchor', rotation=np.degrees(np.arctan(slope)),
 			transform_rotates_text=True)
 	x, xerr, y, yerr = contact_points
 	ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty_C)
-	ax.set(xlabel=r'Temperature $T/T_F$', ylabel=contact_label, xlim=[0.2, 0.85])
-save_fig(fig_contact, 'contact_vs_temperature')
+	ax.set(xlabel=r'Temperature $T/T_F$', ylabel=contact_label, xlim=[0.2, 0.60 if above else 0.85])
+save_fig(fig_contact, 'contact_vs_temperature' + fig3_suffix)
 
 # dimer spectral weight. Theory lines are Id/(kF a13) = C ell_d/(pi a13), with ell_d = 160 a0 for the
 # square well and 32 pi a0 for coupled channels, and C/pi times the open channel fraction for zero range.
@@ -959,7 +991,7 @@ weight_theory = {'z.r.':(0.93/np.pi, ':', 'black', 1.1),
 # contact errors except EF, which cancels since both axes go as 1/kF. Drawn as a band around CC
 e_sys_slope = np.sqrt((runs['e_sat_scale_dimer']/runs['sat_scale_dimer']).mean()**2
 					  + (runs['e_OmegaR_dimer_kHz2']/runs['OmegaR_dimer_kHz2']).mean()**2
-					  + e_sys_C**2 - (np.hypot(0.02, 0.01)/2)**2 + e_ac_loss(runs['ToTF']).mean()**2)
+					  + e_sys_C**2 - (np.hypot(0.02, 0.01)/2)**2 + e_ac_loss(runs['ToTF_original']).mean()**2)
 
 # dimer length from a line through the origin, fitted to every run with errors in both axes
 slope = 0.15
@@ -988,6 +1020,6 @@ with plt.rc_context(fig3_rc):
 	ax_Id = ax.secondary_yaxis('right', functions=(lambda y: y*mean_a13kF, lambda y: y/mean_a13kF))
 	ax_Id.set_ylabel(r'Dimer weight $I_d$')
 	ax_Id.set_yticks([0, 0.02, 0.04])
-save_fig(fig_weight, 'dimer_weight_vs_contact')
+save_fig(fig_weight, 'dimer_weight_vs_contact' + fig3_suffix)
 
 plt.show()
