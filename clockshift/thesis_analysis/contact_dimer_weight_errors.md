@@ -50,6 +50,8 @@ $$\sigma_{i,\mathrm{tot}}^2 = \sigma_i^2 + (s\,f(T_i))^2$$
 
 3. Average the runs in each bin with weights $1/\sigma_{i,\mathrm{tot}}^2$. The error is
    $1/\sqrt{\sum 1/\sigma_{i,\mathrm{tot}}^2}$. Points are at the weighted mean x of their runs.
+   The T/T_F error of a point is the plain mean of the errors of its runs, as in the manuscript, so it
+   does not shrink with more runs. It does not include the spread of T/T_F in the bin.
 
 | Quantity | Scatter $s$, theory shape | With a quadratic in T/T_F instead |
 |---|---|---|

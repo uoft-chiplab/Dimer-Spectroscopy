@@ -905,6 +905,8 @@ if fig3_errors != 'manuscript':
 		return points
 
 	contact_points = average_runs(bins_ToTF, 'ToTF', 'e_ToTF', 'C', 'e_tot_C')
+	# the T/TF error of a point is the plain mean of the errors of its runs, as in the manuscript
+	contact_points[1] = runs['e_ToTF'].groupby(bins_ToTF).mean().to_numpy()
 	weight_points = average_runs(bins_C, 'C', 'e_tot_C', 'y', 'e_tot_y')
 	for name, bins in [('T/TF', bins_ToTF), ('C', bins_C)]:
 		counts = runs.groupby(bins).size().tolist()
