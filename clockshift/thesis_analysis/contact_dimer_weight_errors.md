@@ -66,6 +66,33 @@ The shaded band in the contact plot is the systematic error of the *measured* co
 theory: HFT saturation, Rabi frequency, `ff`, E_F, and the ac loss correction. It is not an error of
 the theory, and it is not in the error bars.
 
+## Systematic error of the dimer weight plot
+
+Systematic errors move all points together, so they are not in the error bars, where they would seem to
+average down. The plot tests the slope, so their total is drawn as a $\pm 7.6\%$ band around the coupled
+channels (CC) line. As in the contact plot, it is the error of the measurement and not of the theory.
+
+| Source | Error in the slope |
+|---|---|
+| ac loss correction of the contact (5-8%, mean over the runs) | 6.6% |
+| Dimer Rabi frequency, $\Omega^2$ | 2.3% |
+| `ff` | 2.0% |
+| HFT Rabi frequency, $\Omega^2$ | 1.8% |
+| Dimer saturation correction | 1.0% |
+| HFT saturation correction | 0.9% |
+| **Total, in quadrature** | **7.6%** |
+
+$E_F$ is left out because both axes go as $1/k_F$, so it cancels in the slope.
+
+A line through the origin, $I_d/k_Fa_{13} = \ell_d\,C/(\pi a_{13})$, fitted to all 21 runs with errors in
+both axes, gives
+
+$$\ell_d = 102 \pm 4\,(\mathrm{stat}) \pm 8\,(\mathrm{sys})\ a_0.$$
+
+The theory values are 100.5 (CC), 160 (square well) and 207 (zero range). Fitted separately, the runs
+with `ff` = 0.83, 0.88 and 1.13 give 95, 104 and 122. All are well below the square well, but the close
+agreement with CC partly depends on averaging these groups. See the first concern.
+
 ## Concerns
 
 ### 1. The contact depends on `ff`
@@ -82,7 +109,9 @@ the theory, and it is not in the error bars.
   the excess scatter drops from 13% to 8%. This suggests that `ff` causes much of the scatter.
 - It is not proof. `ff` changed with the date, so anything else that changed between 2024 and 2025
   would look the same.
-- The assumed error of `ff` is 0.02, much less than the differences seen here.
+- The assumed error of `ff` is 0.02, or about 2% in contact. It is already in the shaded bands, where it
+  changes the contact band from 5.5-8.3% to 5.9-8.6%. It is much less than the 30% difference in contact
+  between the 0.83 and 1.13 groups.
 - This error is shared by all runs with the same `ff`, so averaging does not reduce it. Bins with
   several runs probably still have error bars that are too small.
 - It also decides how well the data agrees with theory: within about 7% for the 2024 runs, but 39%
@@ -112,17 +141,12 @@ and transfer disagree.
 - The scatter in contact moves points sideways. A systematic error in contact from `ff` would change
   the slope, and so the comparison with the three theory lines.
 
-### 3. Systematic errors missing from the dimer weight plot
-
-The dimer Rabi frequency (2.3% in $\Omega^2$) and saturation correction (1%) are not in the error bars
-or shown as a band. They are smaller than the scatter, but shared by all runs.
-
-### 4. Old saturation value
+### 3. Old saturation value
 
 These results were calculated with the old dimer saturation value of 5211, not 5462 (see the README).
 The effect is about 1%.
 
-### 5. The scatter is an estimate
+### 4. The scatter is an estimate
 
 It comes from 21 runs, assumes the same fractional scatter at all temperatures, and treats it as
 random. Because of concern 1, the last assumption is probably wrong for contact.

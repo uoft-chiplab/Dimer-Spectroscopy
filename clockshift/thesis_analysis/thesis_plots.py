@@ -897,13 +897,21 @@ e_sys_C = np.sqrt((runs['e_sat_scale_HFT']/runs['sat_scale_HFT']).mean()**2
 				  + runs['e_ff'].mean()**2 + (np.hypot(0.02, 0.01)/2)**2)
 xx = np.linspace(0.9*runs['ToTF'].min(), 1.1*runs['ToTF'].max(), 100)
 yy = contact_interpolation(xx)
-e_yy = yy*np.hypot(e_sys_C, np.interp(xx, [0.26, 0.36, 0.6, 1.1], [0.05, 0.06, 0.08, 0.08]))
+def e_ac_loss(ToTF):
+	return np.interp(ToTF, [0.26, 0.36, 0.6, 1.1], [0.05, 0.06, 0.08, 0.08])
+e_yy = yy*np.hypot(e_sys_C, e_ac_loss(xx))
 
 contact_label = r'Contact $C/Nk_F$'
 with plt.rc_context(fig3_rc):
 	fig_contact, ax = plt.subplots(figsize=(fig_width, 5/10*fig_width))
 	ax.fill_between(xx, yy - e_yy, yy + e_yy, color=fig3_colors[0], alpha=0.3, lw=0)
 	ax.plot(xx, yy, '--', color=fig3_colors[0]) # trap-averaged theory
+	# label below the band, along the slope of the theory around it
+	x_text, dx = 0.42, 0.09
+	slope = (contact_interpolation(x_text + dx) - contact_interpolation(x_text - dx))/(2*dx)
+	ax.text(x_text, np.interp(x_text, xx, yy - e_yy) - 0.06, 'Trap-averaged pred.', color=fig3_colors[0],
+			ha='center', va='top', rotation_mode='anchor', rotation=np.degrees(np.arctan(slope)),
+			transform_rotates_text=True)
 	x, xerr, y, yerr = contact_points
 	ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty_C)
 	ax.set(xlabel=r'Temperature $T/T_F$', ylabel=contact_label, xlim=[0.2, 0.85])
@@ -915,13 +923,31 @@ save_fig(fig_contact, 'contact_vs_temperature')
 weight_theory = {'z.r.':(0.93/np.pi, ':', 'black', 1.1),
 				 'SqW':(160/(np.pi*a13), '--', okabe_ito['blue'], 1.4),
 				 'CC':(32/a13, '-', okabe_ito['purple'], 2.72)}
+# Systematic error of the slope, shared by all runs: the dimer saturation and Rabi frequency, and the
+# contact errors except EF, which cancels since both axes go as 1/kF. Drawn as a band around CC
+e_sys_slope = np.sqrt((runs['e_sat_scale_dimer']/runs['sat_scale_dimer']).mean()**2
+					  + (runs['e_OmegaR_dimer_kHz2']/runs['OmegaR_dimer_kHz2']).mean()**2
+					  + e_sys_C**2 - (np.hypot(0.02, 0.01)/2)**2 + e_ac_loss(runs['ToTF']).mean()**2)
+
+# dimer length from a line through the origin, fitted to every run with errors in both axes
+slope = 0.15
+for _ in range(20): # the weights depend on the slope
+	w = 1/(runs['e_tot_y']**2 + (slope*runs['e_tot_C'])**2)
+	slope = (w*runs['C']*runs['y']).sum()/(w*runs['C']**2).sum()
+e_slope = 1/np.sqrt((w*runs['C']**2).sum())
+print(f'  ell_d = {np.pi*a13*slope:.0f} +/- {np.pi*a13*e_slope:.0f} (stat) +/- {np.pi*a13*slope*e_sys_slope:.0f} (sys) a0, '
+	  f'with a systematic error of {100*e_sys_slope:.1f}%')
+
 with plt.rc_context(fig3_rc):
 	fig_weight, ax = plt.subplots(figsize=(fig_width, 5/10*fig_width))
 	xx = np.array([0, 1.15*runs['C'].max()])
 	ax.set(xlabel=contact_label, ylabel=r'$I_d/k_Fa_{13}$', xlim=[0, xx[1]], ylim=[0, 0.5])
+	slope, _, color, _ = weight_theory['CC']
+	ax.fill_between(xx, slope*xx*(1 - e_sys_slope), slope*xx*(1 + e_sys_slope), color=color, alpha=0.25, lw=0)
 	for label, (slope, ls, color, x_text) in weight_theory.items():
 		ax.plot(xx, slope*xx, ls, color=color)
-		ax.text(x_text, slope*x_text + 0.008, label, color=color, ha='left', va='bottom', rotation_mode='anchor',
+		y_text = slope*x_text*(1 + e_sys_slope if label == 'CC' else 1) + 0.008 # above the band for CC
+		ax.text(x_text, y_text, label, color=color, ha='left', va='bottom', rotation_mode='anchor',
 				rotation=np.degrees(np.arctan(slope)), transform_rotates_text=True)
 	x, xerr, y, yerr = weight_points
 	ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty_y)
