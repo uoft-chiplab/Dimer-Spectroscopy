@@ -11,6 +11,9 @@ from the results used in the manuscript Fig. 3 (`Figures/data/Fig3/4shot_results
 - The contact scatter is not random. It follows `ff`, the correction to the c9 counts, which also
   changed between 2024 and 2025. **This should be understood before the contact values are used.**
 
+- Everything here uses the original thermometry, except the section "Reanalyzed thermometry". The numbers
+  are with Paule-Mandel errors. `thesis_plots.py` is now set to the reanalyzed thermometry and pooled SD.
+
 ## Error of each run
 
 From `clockshift/HFT_dimer_bg_analysis.py`:
@@ -37,7 +40,7 @@ Also, 9 of the 13 filled temperature bins have a single run, so there is little 
 
 ## Method used here: Paule-Mandel
 
-This is the default, `fig3_errors = 'Paule-Mandel'`. It finds how much extra scatter is needed to explain
+Set `fig3_errors = 'Paule-Mandel'`. It finds how much extra scatter is needed to explain
 why the runs disagree.
 
 1. Fit $f(T) = A\,C_{th}(T)$ to all 21 runs, separately for contact and for $I_d/k_Fa_{13}$. $C_{th}$ is
@@ -130,6 +133,73 @@ $$\ell_d = 102 \pm 4\,(\mathrm{stat}) \pm 8\,(\mathrm{sys})\ a_0.$$
 The theory values are 100.5 (CC), 160 (square well) and 207 (zero range). Fitted separately, the runs
 with `ff` = 0.83, 0.88 and 1.13 give 95, 104 and 122. All are well below the square well, but the close
 agreement with CC partly depends on averaging these groups. See the first concern.
+
+## Reanalyzed thermometry
+
+Set `fig3_thermometry = 'reanalyzed'`. T/T_F and E_F then come from the UShots reanalyzed in December 2026,
+in `clockshift/thesis_data/dimer_metadata_2026-12-29.xlsx`. The figures are saved with `_reanalyzed` in their
+names. `'original'` gives the plots described above.
+
+### What is updated
+
+- T/T_F of each run is the mean of the UShots before and after it. Its error is calculated as before.
+- E_F is updated in the same way. Contact and $I_d/k_Fa_{13}$ both go as $E_F^{-1/2}$, so they are rescaled.
+  This changes them by 3% at most, and 0.8% on average. Recalculating the contact from the raw shots
+  gives the same values.
+
+### What is not updated
+
+The saturation corrections and the ac loss correction were measured with the original thermometry, so
+they are deliberately left as they were. Only the thermometry of the final plots is new. In particular,
+the ac loss correction of each run is still the one at its original T/T_F. Evaluating the old calibration
+at the new, lower T/T_F would mix the two temperature scales, and lower the contact by about 6%.
+
+The error of the ac loss correction in the shaded contact band is still drawn against the plotted T/T_F,
+with the original calibration temperatures. It is only 5-8%, so this matters little.
+
+### 2024-11-04, run M
+
+UShots N on this day belongs to two runs, because the evaporation was changed during it. The first 20 shots
+go with run M (after it), and the rest with run O (before it). The reanalyzed file has one value for both,
+0.317, which only fits the later, colder shots. It is right for run O, but not for run M.
+
+The value for run M is therefore **an estimate**. The reanalyzed/original ratio was fitted with a line in
+T/T_F to the other UShots of that day (L, P, Q, S, and the later shots of N), and applied to the original
+values:
+
+| Run M, after | Original | Ratio | Estimate | In the reanalyzed file |
+|---|---|---|---|---|
+| T/T_F | 0.510(9) | 0.790 | 0.403(7) | 0.317 |
+| E_F (kHz) | 16.37(10) | 1.024 | 16.77(11) | 15.54 |
+
+Leaving out one of the UShots at a time, the line predicts its T/T_F ratio to about 0.006. The same kind of
+mapping from all runs gives 0.389 instead, but with a scatter of about 5%. The estimate is set in
+`fig3_metadata_fixes`. The spreadsheet is not changed. Refitting the first 20 shots would be better.
+
+### Effect
+
+| | Original | Reanalyzed |
+|---|---|---|
+| T/T_F of the runs | 0.24-0.77 | 0.22-0.56 (median change -21%) |
+| Contact / theory, mean | 1.25 | 1.03 |
+| Contact / theory for `ff` = 0.83, 0.88, 1.13 | 1.39, 1.21, 1.07 | 1.17, 0.94, 0.87 |
+| Contact scatter, theory shape / quadratic | 13.4% / 13.8% | 20.2% / 13.9% |
+| Dimer weight scatter, theory shape / quadratic | 8.6% / 8.7% | 18.0% / 11.5% |
+| Pooled SD, contact / dimer weight | 14.0% / 9.6% | 13.4% / 16.8% |
+| $\ell_d$ ($a_0$), Paule-Mandel, theory shape | 102 ± 4 ± 8 | 103 ± 6 ± 8 |
+
+- The contact now agrees with the theory on average, but it falls faster with temperature. It is about
+  14% above the theory below T/T_F = 0.33, and about 21% below it above 0.43.
+- The theory shape therefore no longer describes the data, and using it for the Paule-Mandel scatter makes
+  the error bars too large. Use `fig3_trend = 'quadratic'` or the pooled SD with this thermometry.
+- The dimer length barely changes, since T/T_F does not enter it directly and E_F cancels in the slope.
+- The difference between the `ff` groups is still there, so concern 1 below still applies.
+
+### Still to check
+
+UShots K on 2025-02-11 (before run M of that day) has 24,800 atoms, but the UShots after the run have 16,400.
+The original values were 16,800 and 16,600, so the reanalysis may have used the wrong data for K. It gives
+T/T_F = 0.319 before and 0.280 after. The file's values are used as they are.
 
 ## Concerns
 
