@@ -162,6 +162,8 @@ fig3_metadata_fixes = {'2024-11-04_M_e':{'ToTF_f':0.4028, 'ToTF_f_sem':0.0074, '
 #		error of each run in quadrature
 #	'pooled SD': the relative standard deviation of the runs in a T/TF bin, pooled over the bins with
 #		more than one run, is the error of every run. It replaces their own errors
+#	'SD': the standard deviation of the runs in each plotted bin is the error of its runs, so a point has
+#		SD/sqrt(n). Bins with a single run have no SD, and use the pooled SD
 #	'manuscript': only the errors within each run. Always uses the 'manuscript' bins
 fig3_errors = 'pooled SD'
 # temperature dependence that the Paule-Mandel scatter is measured about: 'quadratic' in T/TF, or
@@ -172,7 +174,15 @@ fig3_trend = 'theory'
 #	'ToTF groups': runs with T/TF within fig3_bin_width of each other, the same groups in both plots
 fig3_bins = 'manuscript'
 fig3_nbins = 16
+# variable that the 'manuscript' bins of the dimer weight plot are in: 'contact' as in the manuscript, or
+# 'ToTF' for the same bins as the contact plot, so that each point is the same runs in both plots. With
+# 'ToTF' the figure is saved under a separate name. Not available with 'manuscript' errors
+fig3_weight_bins = 'ToTF'
 fig3_bin_width = 0.02 # largest difference in T/TF between any two runs in a group. 0 plots every run
+# color the points by ff, the correction to the c9 counts of each run. The bins and errors of the runs do
+# not change, but a bin with several values of ff is split into one point for each. The figures are saved
+# under a separate name. Not available with 'manuscript' errors
+fig3_color_by_ff = False
 fig3_font_change = -1 # points, relative to the other plots
 
 ### plot settings
@@ -197,6 +207,7 @@ ls_gauss_color = okabe_ito['orange'] # Gaussian fit to it
 ls_FD_color = okabe_ito['blue'] # Fermi-Dirac lineshape without the convolution
 fig2_colors = [okabe_ito['blue'], '#C1272D', '#8D6E63'] # 640 us, 10 us, other pulses
 fig3_colors = [okabe_ito['vermillion'], okabe_ito['green']] # contact, spectral weight
+fig3_ff_colors = [okabe_ito['sky blue'], okabe_ito['black'], okabe_ito['orange']] # from lowest to highest ff
 # saturation curves are colored by temperature, with the same scale in both plots. The
 # palest 15% of inferno is cut off, since it is hard to see on white
 sat_cmap = LinearSegmentedColormap.from_list('inferno_cut', plt.get_cmap('inferno')(np.linspace(0, 0.85, 256)))
@@ -861,6 +872,10 @@ if fig3_thermometry == 'reanalyzed':
 elif fig3_thermometry != 'original':
 	raise ValueError("fig3_thermometry must be 'original' or 'reanalyzed'")
 fig3_suffix = '_reanalyzed' if fig3_thermometry == 'reanalyzed' else ''
+if fig3_color_by_ff:
+	if fig3_errors == 'manuscript':
+		raise ValueError("fig3_color_by_ff does not work with fig3_errors = 'manuscript'")
+	fig3_suffix += '_ff'
 runs['a13kF'] = runs['kF']*a13*a0
 # the 2 makes Id a fraction of 1, as in the spectral weight above
 runs['y'] = 2*runs['SW_c5']/runs['a13kF']
@@ -870,6 +885,12 @@ runs['e_y'] = 2*runs['e_SW_c5'].abs()/runs['a13kF']
 if fig3_bins == 'manuscript':
 	bins_ToTF, bins_C = [np.digitize(runs[x], np.histogram_bin_edges(runs[x], fig3_nbins)[1:-1])
 						 for x in ['ToTF', 'C']]
+	if fig3_weight_bins == 'ToTF':
+		if fig3_errors == 'manuscript':
+			raise ValueError("fig3_weight_bins = 'ToTF' does not work with fig3_errors = 'manuscript'")
+		bins_C = bins_ToTF
+	elif fig3_weight_bins != 'contact':
+		raise ValueError("fig3_weight_bins must be 'contact' or 'ToTF'")
 elif fig3_bins == 'ToTF groups':
 	# complete linkage merges the closest runs first, and limits the full range of T/TF in a group
 	bins_ToTF = bins_C = fcluster(linkage(runs[['ToTF']], 'complete'), fig3_bin_width, 'distance')
@@ -914,14 +935,19 @@ for name in ['C', 'y']:
 		runs['e_tot_'+name] = np.hypot(runs['e_'+name], scatter*fit)
 		print(f'  {name}: {100*scatter:.1f}% scatter about the {fig3_trend} trend, reduced chi2 without it = {chi2:.1f}, '
 			  f'median error of a run {100*(runs["e_"+name]/runs[name]).median():.1f}%')
-	elif fig3_errors == 'pooled SD':
+	elif fig3_errors in ['pooled SD', 'SD']:
 		scatter, bin_mean, dof = pooled_SD(runs[name], bins_ToTF)
-		runs['e_tot_'+name] = scatter*bin_mean
+		runs['e_tot_'+name] = runs['e_pooled_'+name] = scatter*bin_mean
 		print(f'  {name}: {100*scatter:.1f}% pooled SD, from {dof} degrees of freedom')
+		if fig3_errors == 'SD':
+			groups = runs[name].groupby({'C':bins_ToTF, 'y':bins_C}[name]) # the bins it is plotted in
+			runs['e_tot_'+name] = groups.transform('std').fillna(runs['e_pooled_'+name])
+			print(f'  {name}: SD of each bin ' + ', '.join(f'{100*sd:.1f}%' for sd in (groups.std()/groups.mean()).dropna())
+				  + f', and the pooled SD for the {(groups.size() == 1).sum()} bins with a single run')
 	elif fig3_errors == 'manuscript':
 		runs['e_tot_'+name] = runs['e_'+name]
 	else:
-		raise ValueError("fig3_errors must be 'Paule-Mandel', 'pooled SD' or 'manuscript'")
+		raise ValueError("fig3_errors must be 'Paule-Mandel', 'pooled SD', 'SD' or 'manuscript'")
 
 if fig3_errors != 'manuscript':
 	def average_runs(bins, x, e_x, y, e_y):
@@ -929,16 +955,22 @@ if fig3_errors != 'manuscript':
 		points = []
 		for name, e_name in [(x, e_x), (y, e_y)]:
 			w = 1/runs['e_tot_C' if name in ['ToTF', 'C'] else e_y]**2
+			if fig3_errors == 'SD': # equal weights, since the SD of a few runs can be small by chance
+				w[:] = 1
 			w = w/w.groupby(bins).transform('sum')
 			points += [(w*runs[name]).groupby(bins).sum().to_numpy(),
 					   np.sqrt(((w*runs[e_name])**2).groupby(bins).sum()).to_numpy()]
 		return points
 
-	contact_points = average_runs(bins_ToTF, 'ToTF', 'e_ToTF', 'C', 'e_tot_C')
+	# runs averaged into each point: those in a bin, or those in a bin with the same ff
+	points_ToTF, points_C = bins_ToTF, bins_C
+	if fig3_color_by_ff:
+		points_ToTF, points_C = [runs.groupby([bins, 'ff']).ngroup().to_numpy() for bins in [bins_ToTF, bins_C]]
+	contact_points = average_runs(points_ToTF, 'ToTF', 'e_ToTF', 'C', 'e_tot_C')
 	# the T/TF error of a point is the plain mean of the errors of its runs, as in the manuscript
-	contact_points[1] = runs['e_ToTF'].groupby(bins_ToTF).mean().to_numpy()
-	weight_points = average_runs(bins_C, 'C', 'e_tot_C', 'y', 'e_tot_y')
-	for name, bins in [('T/TF', bins_ToTF), ('C', bins_C)]:
+	contact_points[1] = runs['e_ToTF'].groupby(points_ToTF).mean().to_numpy()
+	weight_points = average_runs(points_C, 'C', 'e_tot_C', 'y', 'e_tot_y')
+	for name, bins in [('T/TF', points_ToTF), ('C', points_C)]:
 		counts = runs.groupby(bins).size().tolist()
 		print(f'  {name} plot: {len(counts)} points, with {counts} runs')
 else:
@@ -946,6 +978,7 @@ else:
 	contact_points = [x, xerr, y, yerr]
 	x, y, yerr, xerr = bin_data(runs['C'], runs['y'], runs['e_y'], fig3_nbins, xerr=runs['e_C'])
 	weight_points = [x, xerr, y, yerr]
+	points_ToTF = points_C = None # only needed for the colors
 
 # contact. The band is the systematic error of the measured contact, drawn on the theory: HFT
 # saturation, Rabi frequency, c9 count calibration, EF (2% from barnu, 1% from imaging, C ~ EF^-1/2),
@@ -963,6 +996,22 @@ def e_ac_loss(ToTF):
 	return np.interp(ToTF, [0.26, 0.36, 0.6, 1.1], [0.05, 0.06, 0.08, 0.08])
 e_yy = yy*np.hypot(e_sys_C, e_ac_loss(xx))
 
+def plot_points(ax, points, bins, sty, legend_loc):
+	""" plot binned points in one color, or in a color for each ff with a legend """
+	x, xerr, y, yerr = points
+	if not fig3_color_by_ff:
+		ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty)
+		return
+	point_ff = runs['ff'].groupby(bins).first().to_numpy() # the same for all runs in a point
+	ff_values = np.unique(runs['ff'])
+	if len(ff_values) > len(fig3_ff_colors):
+		raise ValueError(f'fig3_ff_colors needs {len(ff_values)} colors')
+	for ff, sty_ff in zip(ff_values, make_styles(fig3_ff_colors)):
+		i = point_ff == ff
+		ax.errorbar(x[i], y[i], xerr=xerr[i], yerr=yerr[i], ms=4, label=f'{ff:.2f}', **{**sty_ff, 'marker':sty['marker']})
+	ax.legend(title=r'$\mathit{ff}$', loc=legend_loc, frameon=False, fontsize=fig3_rc['xtick.labelsize'] - 1,
+			  title_fontsize=fig3_rc['xtick.labelsize'] - 1, labelspacing=0.2, handletextpad=0.2, borderaxespad=0.2)
+
 contact_label = r'Contact $C/Nk_F$'
 with plt.rc_context(fig3_rc):
 	fig_contact, ax = plt.subplots(figsize=(fig_width, 5/10*fig_width))
@@ -976,8 +1025,7 @@ with plt.rc_context(fig3_rc):
 			'Trap-averaged pred.', color=fig3_colors[0],
 			ha='center', va='bottom' if above else 'top', rotation_mode='anchor', rotation=np.degrees(np.arctan(slope)),
 			transform_rotates_text=True)
-	x, xerr, y, yerr = contact_points
-	ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty_C)
+	plot_points(ax, contact_points, points_ToTF, sty_C, 'lower left')
 	ax.set(xlabel=r'Temperature $T/T_F$', ylabel=contact_label, xlim=[0.2, 0.60 if above else 0.85])
 save_fig(fig_contact, 'contact_vs_temperature' + fig3_suffix)
 
@@ -995,8 +1043,9 @@ e_sys_slope = np.sqrt((runs['e_sat_scale_dimer']/runs['sat_scale_dimer']).mean()
 
 # dimer length from a line through the origin, fitted to every run with errors in both axes
 slope = 0.15
+e_fit = 'e_pooled_' if fig3_errors == 'SD' else 'e_tot_' # the SD of a few runs is too uncertain for weights
 for _ in range(20): # the weights depend on the slope
-	w = 1/(runs['e_tot_y']**2 + (slope*runs['e_tot_C'])**2)
+	w = 1/(runs[e_fit+'y']**2 + (slope*runs[e_fit+'C'])**2)
 	slope = (w*runs['C']*runs['y']).sum()/(w*runs['C']**2).sum()
 e_slope = 1/np.sqrt((w*runs['C']**2).sum())
 print(f'  ell_d = {np.pi*a13*slope:.0f} +/- {np.pi*a13*e_slope:.0f} (stat) +/- {np.pi*a13*slope*e_sys_slope:.0f} (sys) a0, '
@@ -1013,13 +1062,13 @@ with plt.rc_context(fig3_rc):
 		y_text = slope*x_text*(1 + e_sys_slope if label == 'CC' else 1) + 0.008 # above the band for CC
 		ax.text(x_text, y_text, label, color=color, ha='left', va='bottom', rotation_mode='anchor',
 				rotation=np.degrees(np.arctan(slope)), transform_rotates_text=True)
-	x, xerr, y, yerr = weight_points
-	ax.errorbar(x, y, xerr=xerr, yerr=yerr, ms=4, **sty_y)
+	plot_points(ax, weight_points, points_C, sty_y, 'upper left')
 	ax.tick_params(axis='y', which='both', right=False)
 	mean_a13kF = runs['a13kF'].mean() # the right axis is only exact for the mean kF
 	ax_Id = ax.secondary_yaxis('right', functions=(lambda y: y*mean_a13kF, lambda y: y/mean_a13kF))
 	ax_Id.set_ylabel(r'Dimer weight $I_d$')
 	ax_Id.set_yticks([0, 0.02, 0.04])
-save_fig(fig_weight, 'dimer_weight_vs_contact' + fig3_suffix)
+weight_suffix = '_ToTF_bins' if fig3_bins == 'manuscript' and fig3_weight_bins == 'ToTF' else ''
+save_fig(fig_weight, 'dimer_weight_vs_contact' + fig3_suffix + weight_suffix)
 
 plt.show()

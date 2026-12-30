@@ -12,7 +12,8 @@ from the results used in the manuscript Fig. 3 (`Figures/data/Fig3/4shot_results
   changed between 2024 and 2025. **This should be understood before the contact values are used.**
 
 - Everything here uses the original thermometry, except the section "Reanalyzed thermometry". The numbers
-  are with Paule-Mandel errors. `thesis_plots.py` is now set to the reanalyzed thermometry and pooled SD.
+  are with Paule-Mandel errors. `thesis_plots.py` is now set to the reanalyzed thermometry and pooled SD,
+  with the dimer weight plot binned in T/T_F.
 
 ## Error of each run
 
@@ -72,7 +73,18 @@ precisely each one was measured. This should be said in the caption.
 
 The bins are 16 of equal width in the x variable of each plot, as in the manuscript, with empty ones
 skipped. This leaves 13 and 12 points. Other options are set by `fig3_bins` and `fig3_errors`.
-`fig3_errors = 'manuscript'` reproduces the manuscript points.
+`fig3_errors = 'manuscript'` with `fig3_weight_bins = 'contact'` reproduces the manuscript points.
+
+`fig3_weight_bins` sets the variable that the dimer weight plot is binned in:
+
+- `'contact'`: as in the manuscript.
+- `'ToTF'` (now the default): the same bins as the contact plot, so each point is the same runs, with the same
+  contact and error, in both plots. Contact is noisy, so binning in it partly sorts the runs by their noise.
+  The dimer length does not change, since it is fitted to the runs. Figures get `_ToTF_bins` in their names.
+
+`fig3_color_by_ff = True` colors the points by `ff` (see concern 1). A bin with several values of `ff` is
+split into one point for each. The bins and the errors of the runs do not change. Figures get `_ff` in
+their names.
 
 The shaded band in the contact plot is the systematic error of the *measured* contact, drawn on the
 theory: HFT saturation, Rabi frequency, `ff`, E_F, and the ac loss correction. It is not an error of
@@ -80,10 +92,60 @@ the theory, and it is not in the error bars.
 
 ## Alternative: pooled standard deviation
 
-Set `fig3_errors = 'pooled SD'`. This takes the relative standard deviation of the runs in each T/T_F bin,
-pools it over the bins with more than one run (weighted by degrees of freedom), and uses it as the error
-of every run. No curve or iteration is needed. The standard deviation of each bin by itself is not used,
-since 9 of the 13 contact points are a single run, and with 2 runs it is uncertain by about 70%.
+Set `fig3_errors = 'pooled SD'`. This measures the relative scatter of the runs in each T/T_F bin, combines
+the bins into one value, and uses it as the error of every run. No curve or iteration is needed.
+
+Let $y_{bi}$ be the contact (or $I_d/k_Fa_{13}$) of run $i$ in T/T_F bin $b$, which has $n_b$ runs.
+
+1. Mean and standard deviation of each bin, without weights:
+
+$$\bar y_b = \frac{1}{n_b}\sum_{i=1}^{n_b} y_{bi}, \qquad
+s_b^2 = \frac{1}{n_b - 1}\sum_{i=1}^{n_b} (y_{bi} - \bar y_b)^2$$
+
+2. Relative standard deviation of each bin, $r_b = s_b/\bar y_b$. It is relative because the values change
+   by a factor of 3 over the temperature range, so the bins could not be combined otherwise.
+
+3. Pool the bins, weighted by their degrees of freedom $n_b - 1$:
+
+$$r_p = \sqrt{\frac{\sum_b (n_b - 1)\,r_b^2}{\sum_b (n_b - 1)}}$$
+
+   Bins with one run have $n_b - 1 = 0$, so they do not contribute.
+
+4. Error of each run. This replaces its own error, and also applies to runs that are alone in a bin:
+
+$$\sigma_{bi} = r_p\,\bar y_b$$
+
+5. Error of a plotted point, from the weighted mean of its runs:
+
+$$\sigma_\mathrm{point} = \frac{1}{\sqrt{\sum_i 1/\sigma_i^2}}$$
+
+   All runs in a T/T_F bin have the same error, so this is $r_p\,\bar y_b/\sqrt{n_b}$ in the contact plot, and
+   in the dimer weight plot with `fig3_weight_bins = 'ToTF'`. With `'contact'`, the points of the dimer
+   weight plot can combine runs from different T/T_F bins. The scatter $r_p$ is from the T/T_F bins either way.
+
+Example, for contact with the reanalyzed thermometry. The other 4 bins have a single run:
+
+| T/T_F | 0.257 | 0.280 | 0.302 | 0.318 | 0.359 | 0.437 | 0.554 |
+|---|---|---|---|---|---|---|---|
+| $n_b$ | 2 | 2 | 2 | 5 | 2 | 2 | 2 |
+| $r_b$ | 21.7% | 0.5% | 11.0% | 12.0% | 19.4% | 9.1% | 13.1% |
+
+$$r_p = \sqrt{\frac{0.217^2 + 0.005^2 + 0.110^2 + 4(0.120)^2 + 0.194^2 + 0.091^2 + 0.131^2}{10}} = 13.4\%$$
+
+The point at 0.318 has $\bar y_b = 1.87$, so its error is $0.134 \times 1.87/\sqrt{5} = 0.11$.
+
+This assumes that the relative scatter is the same at all temperatures. With $\nu = \sum_b (n_b - 1)$ degrees
+of freedom, $r_p$ itself is uncertain by about $1/\sqrt{2\nu}$, or 22% of its value for $\nu = 10$. The change
+of contact with temperature inside a bin is included in the scatter.
+
+### SD of each bin
+
+`fig3_errors = 'SD'` uses $s_b/\sqrt{n_b}$ of each plotted bin instead of the pooled value, with equal
+weights. Bins with a single run have no $s_b$, and use the pooled SD. This is not recommended: with 2 runs
+$s_b$ is uncertain by about 70%. At T/T_F = 0.280 the two runs happen to agree to 0.5%, which gives an error
+of 0.009 instead of 0.24.
+
+### Comparison with Paule-Mandel, original thermometry
 
 | Quantity | Pooled SD (8 degrees of freedom) | Paule-Mandel scatter | Error of a run (median) |
 |---|---|---|---|
@@ -243,8 +305,8 @@ and transfer disagree.
 ### 2. The errors in the dimer weight plot are correlated
 
 - Both axes use the same $k_F$ for each run, so their errors are not independent.
-- The runs are binned in contact, which is the noisier quantity, so the scatter in contact affects
-  which runs are averaged. `fig3_bins = 'ToTF groups'` avoids this. The points follow the coupled
+- With `fig3_weight_bins = 'contact'` the runs are binned in the noisier quantity, so the scatter in contact
+  affects which runs are averaged. `'ToTF'` avoids this. The points follow the coupled
   channels line either way.
 - The scatter in contact moves points sideways. A systematic error in contact from `ff` would change
   the slope, and so the comparison with the three theory lines.
