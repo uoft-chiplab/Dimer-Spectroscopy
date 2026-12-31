@@ -81,7 +81,7 @@ unit of time, so $F$ is in us and $|F|^2$ in us$^2$.
 
 A handy conversion: $\tilde\nu = 1$ is $1/t_\mathrm{rf}$, which is 100 kHz for 10 us and 5 kHz for 200 us.
 
-In `thesis_plots.py`, `pulse_FT_normalized = True` plots $|F(\nu)|^2/|F(0)|^2 = |G(\tilde\nu)|^2/|G(0)|^2$, where
+In `pulse_spectra.py`, `pulse_FT_normalized = True` plots $|F(\nu)|^2/|F(0)|^2 = |G(\tilde\nu)|^2/|G(0)|^2$, where
 $t_\mathrm{rf}^2$ cancels. `False` plots $|F|^2 = t_\mathrm{rf}^2\,|G|^2$ in us$^2$. The frequency axis is $\nu$ in kHz
 in both cases.
 

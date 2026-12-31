@@ -1,6 +1,6 @@
 # How the Fermi-Dirac dimer lineshape is calculated
 
-This describes the lineshape fitted to the scaled dimer spectrum in `thesis_plots.py`
+This describes the lineshape fitted to the scaled dimer spectrum in `dimer_scaled_spectrum.py`
 (`FD_spectrum`, `convolved_lineshape` and `fit_lineshape`). See `FD_lineshape_note.md` for the
 error in the older `lsFD` version.
 

@@ -1,6 +1,7 @@
 # Errors in the contact and dimer weight plots
 
-This is about `contact_vs_temperature.pdf` and `dimer_weight_vs_contact.pdf`, made by `thesis_plots.py`
+This is about `contact_vs_temperature.pdf` and `dimer_weight_vs_contact.pdf`, made by the scripts with the
+same names. Their settings (`fig3_...`) are in `thesis_contact.py`. The data is
 from the results used in the manuscript Fig. 3 (`Figures/data/Fig3/4shot_results_testing.csv`, 21 runs).
 
 ## Summary
@@ -12,7 +13,7 @@ from the results used in the manuscript Fig. 3 (`Figures/data/Fig3/4shot_results
   changed between 2024 and 2025. **This should be understood before the contact values are used.**
 
 - Everything here uses the original thermometry, except the section "Reanalyzed thermometry". The numbers
-  are with Paule-Mandel errors. `thesis_plots.py` is now set to the reanalyzed thermometry and pooled SD,
+  are with Paule-Mandel errors. `thesis_contact.py` is now set to the reanalyzed thermometry and pooled SD,
   with the dimer weight plot binned in T/T_F.
 
 ## Error of each run

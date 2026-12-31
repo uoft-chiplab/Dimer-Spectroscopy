@@ -1,12 +1,12 @@
 # Error in the Fermi-Dirac dimer lineshape (`lsFD`)
 
-2026-12-27. Applies to the scaled dimer spectrum in `thesis_plots.py`.
+2026-12-27. Applies to the scaled dimer spectrum in `dimer_scaled_spectrum.py`.
 
 ## Summary
 
 The Fermi-Dirac (FD) tables in `clockshift/pwave_fd_interp.py` are correct, but `lsFD` turns them
 into a spectrum incorrectly. There are two errors: the pair energy is too small by a factor of 2,
-and the distribution is not converted from momentum to energy. `thesis_plots.py` now uses the
+and the distribution is not converted from momentum to energy. `thesis_lineshape.py` now uses the
 corrected version, with a Gaussian width of 0.25 EF instead of 0.4 EF.
 
 ## What the tables are
@@ -36,7 +36,7 @@ The result is then normalized to unit area. In the code, P(q)/q^2 is interpolate
 because linear interpolation of P(q) below the first table point gives a false step at threshold.
 The tables are also interpolated to T/TF = 0.34, where the original used the 0.30 table.
 
-This is `ls_FD_type = 'pair energy'` in `thesis_plots.py`. `'original'` is kept for comparison.
+This is `ls_FD_type = 'pair energy'` in `thesis_lineshape.py`. `'original'` is kept for comparison.
 
 ## Effect on the 2024-07-17_J fit
 

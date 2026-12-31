@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Estimate of the dimer spectral weight measured on resonance vs. pulse time, for Fig. 2(c) of the
-manuscript. thesis_plots.py does the same calculation itself, with the corrected lineshape, and does
+manuscript. dimer_spectral_weight.py does the same calculation itself, with the corrected lineshape, and does
 not use these files.
 
 The 640 us lineshape is convolved with the sinc^2 spectrum of a square pulse of length trf, and

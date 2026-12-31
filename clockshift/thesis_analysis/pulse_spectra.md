@@ -1,6 +1,6 @@
 # Square and Blackman pulse spectra
 
-This is about `pulse_spectra.pdf`, made by `thesis_plots.py`. It compares a square and a Blackman pulse with
+This is about `pulse_spectra.pdf`, made by `pulse_spectra.py`. It compares a square and a Blackman pulse with
 the same length $T = 10\ \mu$s and the same peak amplitude: (a) the amplitude vs. time, and (b) the squared
 Fourier transform vs. frequency.
 
@@ -79,6 +79,18 @@ $$P(\nu) = \frac{\Omega_0^2}{4}\,|F(\nu)|^2$$
 
 with $\Omega_0$ in rad/s. This is only for $P \ll 1$. Stronger pulses need the full Rabi solution.
 
+The pulse length is inside $F$, which is proportional to $T$. Written out for the square pulse,
+
+$$P_\mathrm{sq}(\nu) = \frac{(\Omega_0 T)^2}{4}\,\mathrm{sinc}^2(\nu T)$$
+
+and for the Blackman the sinc is replaced by the curly bracket in $F_\mathrm{B}$, so on resonance
+$P_\mathrm{B}(0) = a_0^2\,(\Omega_0 T)^2/4$. $\Omega_0 T$ is the area of the square pulse in radians, so $P$ has no units.
+The time $t$ does not appear because it is integrated over: $P$ is the transfer after the whole pulse.
+
+For a spectrum that is broad compared to $1/T$, the transfer depends on $\int|F|^2 d\nu$ instead. This is
+proportional to $T$, so the transfer goes as $\Omega_0^2 T$ and not $\Omega_0^2 T^2$. This is why the scaled transfer
+$\widetilde\Gamma$ is divided by only one factor of the pulse time.
+
 The two ratios between the pulses are the pulse area corrections used elsewhere (`data_class.py`):
 
 - **Narrow transition** (compared to $1/T$): the transfer depends on the peak, $a_0^2 = 0.182$. The effective
@@ -91,7 +103,7 @@ The sidelobes matter when a weak signal is measured far from a strong resonance.
 fall as $1/\nu^2$, with an average of $1/(2\pi^2 \nu^2T^2)$ of the peak. At 600 kHz that is still about
 $1.4\times10^{-3}$ for 10 us.
 
-## Settings in `thesis_plots.py`
+## Settings in `pulse_spectra.py`
 
 | Setting | Meaning |
 |---|---|
