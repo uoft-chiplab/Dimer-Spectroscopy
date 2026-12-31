@@ -47,7 +47,7 @@ from Figures.plot_settings import bin_data
 from Summary.General.contact_interpolation import contact_interpolation # trap-averaged contact vs. T/TF
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.optimize import brentq, curve_fit
-from library import a0, generate_plt_styles, paper_settings
+from library import a0, ChipBlackman, generate_plt_styles, paper_settings
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -193,6 +193,12 @@ purity_R_solid = 10 # drawn solid, and the others dotted
 purity_trf = [1, 1000] # us, range of pulse times
 purity_omegaa = 2000 # kHz, upper dashed line
 
+# square and Blackman pulses and their spectra. See pulse_spectra.md
+pulse_length = 10 # us, full length of both pulses
+pulse_FT_normalized = True # divide each spectrum by its peak. False: both for the same peak amplitude, in us^2
+pulse_FT_log = True # log scale for the spectra, to show the sidelobes
+pulse_nu_max = 600 # kHz, range of the spectra
+
 ### plot settings
 plt.rcdefaults()
 plt.rcParams.update(paper_settings) # from library.py
@@ -213,6 +219,7 @@ img_colors = [okabe_ito['blue'], okabe_ito['orange']] # imaging saturation
 ls_color = '#7F7F7F' # scaled dimer spectrum
 ls_gauss_color = okabe_ito['orange'] # Gaussian fit to it
 ls_FD_color = okabe_ito['blue'] # Fermi-Dirac lineshape without the convolution
+pulse_colors = [okabe_ito['blue'], okabe_ito['vermillion']] # square, Blackman
 fig2_colors = [okabe_ito['blue'], '#C1272D', '#8D6E63'] # 640 us, 10 us, other pulses
 fig3_colors = [okabe_ito['vermillion'], okabe_ito['green']] # contact, spectral weight
 fig3_ff_colors = [okabe_ito['sky blue'], okabe_ito['black'], okabe_ito['orange']] # from lowest to highest ff
@@ -1101,5 +1108,39 @@ fig_purity.colorbar(ScalarMappable(purity_norm, sat_cmap), ax=ax, label='$R$',
                     #ticks=[1, 4, 7, 10]
 					)
 save_fig(fig_purity, 'signal_purity')
+
+###
+### square and Blackman pulses, and their Fourier transforms
+###
+def square_FT(nu, T):
+	""" Fourier transform of a square pulse with unit amplitude and length T, centered at t = 0 """
+	return T*np.sinc(nu*T)
+
+def Blackman_FT(nu, T, a_n=ChipBlackman.__defaults__[0]):
+	""" the same for ChipBlackman. Each cosine in the pulse gives two sincs, shifted by +/- n/T """
+	return T*sum(a/2*(np.sinc(nu*T - n) + np.sinc(nu*T + n)) for n, a in enumerate(a_n))
+
+fig_pulses, (ax_t, ax_f) = plt.subplots(1, 2, figsize=(2*fig_width, 7/10*fig_width))
+tt = np.linspace(-0.2, 1.2, 1401)*pulse_length # us
+nu = np.linspace(-pulse_nu_max, pulse_nu_max, 4001) # kHz
+for label, ls, color, pulse, FT in [('Square', '-', pulse_colors[0], lambda x: 1.0*((x >= 0) & (x <= 1)), square_FT),
+									('Blackman', '--', pulse_colors[1], ChipBlackman, Blackman_FT)]:
+	ax_t.plot(tt, pulse(tt/pulse_length), ls, color=color, label=label)
+	FT2 = FT(nu/1e3, pulse_length)**2 # us^2, with nu in MHz
+	if pulse_FT_normalized:
+		FT2 /= FT(0, pulse_length)**2
+	ax_f.plot(nu, FT2, ls, color=color)
+ax_t.set(xlabel=r'Time $t$ [$\mu$s]', ylabel=r'Amplitude $\Omega(t)/\Omega_0$', xlim=[tt[0], tt[-1]], ylim=[-0.05, 1.35])
+ax_t.legend(frameon=False, loc='upper center', ncol=2)
+FT_peak = 1 if pulse_FT_normalized else pulse_length**2
+ax_f.set(xlabel=r'Frequency $\nu$ [kHz]', xlim=[-pulse_nu_max, pulse_nu_max],
+		 ylabel=r'$|F(\nu)|^2/|F(0)|^2$' if pulse_FT_normalized else r'$|F(\nu)|^2$ [$\mu$s$^2$]')
+if pulse_FT_log:
+	ax_f.set(yscale='log', ylim=[1e-8*FT_peak, 3*FT_peak])
+else:
+	ax_f.set_ylim(-0.03*FT_peak, 1.08*FT_peak)
+for ax, label in zip([ax_t, ax_f], ['(a)', '(b)']):
+	ax.text(0, 1.03, label, transform=ax.transAxes, ha='left', va='bottom')
+save_fig(fig_pulses, 'pulse_spectra' + ('' if pulse_FT_normalized else '_unnormalized'))
 
 plt.show()

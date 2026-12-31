@@ -1,0 +1,101 @@
+# Square and Blackman pulse spectra
+
+This is about `pulse_spectra.pdf`, made by `thesis_plots.py`. It compares a square and a Blackman pulse with
+the same length $T = 10\ \mu$s and the same peak amplitude: (a) the amplitude vs. time, and (b) the squared
+Fourier transform vs. frequency.
+
+## Summary
+
+- The square pulse has the narrower peak, but large sidelobes. The highest is 4.7% of the peak.
+- The Blackman pulse has a peak about 1.8 times wider, with almost no sidelobes. The highest is
+  $1.5\times10^{-7}$ of the peak.
+- For the same peak amplitude and length, the Blackman has 18% of the peak $|F|^2$ of the square pulse, and 31%
+  of its total.
+
+## Pulses
+
+For $0 \le t \le T$, and zero outside:
+
+$$\Omega_\mathrm{sq}(t) = \Omega_0, \qquad
+\Omega_\mathrm{B}(t) = \Omega_0\left[a_0 - a_1\cos\left(\frac{2\pi t}{T}\right) + a_2\cos\left(\frac{4\pi t}{T}\right)\right]$$
+
+$t$ and $T$ are both in seconds, so the arguments of the cosines have no units. The two cosines go through one
+and two periods during the pulse, so their frequencies are $1/T$ and $2/T$. $\Omega$ has the units of $\Omega_0$, rad/s.
+
+The coefficients are $a_0 = 0.42659$, $a_1 = 0.49656$ and $a_2 = 0.076849$, from `ChipBlackman` in `library.py`.
+This is the pulse that the lab's pulse generation script makes. It is slightly different from the common
+Blackman (0.42, 0.5, 0.08). In particular it starts and ends at 0.7% of the peak and not at zero.
+
+$T$ is the full length of both pulses, from start to end. It is the same as the
+pulse time $t_\mathrm{rf}$. The Blackman is only above half of its peak for part of that.
+
+## Fourier transforms
+
+The amplitude is the envelope of the rf, without the carrier, so $\nu$ is the detuning from the carrier in
+ordinary frequency, $\nu = \omega/2\pi$. For unit peak amplitude,
+
+$$F(\nu) = \int \frac{\Omega(t)}{\Omega_0}\,e^{-2\pi i \nu t}\,dt$$
+
+With $\mathrm{sinc}(x) = \sin(\pi x)/(\pi x)$, and up to a phase that does not affect $|F|^2$:
+
+$$F_\mathrm{sq}(\nu) = T\,\mathrm{sinc}(\nu T)$$
+
+$$F_\mathrm{B}(\nu) = T\left\{a_0\,\mathrm{sinc}(\nu T)
++ \frac{a_1}{2}\left[\mathrm{sinc}(\nu T-1) + \mathrm{sinc}(\nu T+1)\right]
++ \frac{a_2}{2}\left[\mathrm{sinc}(\nu T-2) + \mathrm{sinc}(\nu T+2)\right]\right\}$$
+
+Each cosine adds two copies of the sinc, shifted by $\pm n/T$. Their sidelobes nearly cancel those of the first
+term, which is why the Blackman sidelobes are so small. The cost is a wider peak.
+
+The Blackman formula was checked against a numerical integral of `ChipBlackman`. It also agrees with
+`BlackmanFourier2` in `library.py`, which is $|F_\mathrm{B}|^2/2\pi$ for $T = 1$, as a function of $\omega T$.
+
+## Comparison
+
+| | Square | Blackman | Square, 10 us | Blackman, 10 us |
+|---|---|---|---|---|
+| Peak, $\lvert F(0)\rvert^2$ | $T^2$ | $0.182\,T^2$ | 100 us^2 | 18.2 us^2 |
+| Full width at half maximum of $\lvert F\rvert^2$ | $0.886/T$ | $1.609/T$ | 89 kHz | 161 kHz |
+| First zero | $1/T$ | $3/T$ | 100 kHz | 300 kHz |
+| Highest sidelobe / peak | 0.047 (-13 dB) | $1.5\times10^{-7}$ (-68 dB) | | |
+| Total, $\int\lvert F\rvert^2 d\nu$ | $T$ | $0.308\,T$ | 10 us | 3.08 us |
+| Fraction of the total between the first zeros | 90.3% | 99.9998% | | |
+
+All frequencies go as $1/T$, so a 200 us Blackman, as in the HFT data, has a width of 8 kHz.
+
+## Relation to the transfer
+
+For weak pulses, the transfer of a single narrow transition at detuning $\nu$ is
+
+$$P(\nu) = \frac{\Omega_0^2}{4}\,|F(\nu)|^2$$
+
+with $\Omega_0$ in rad/s. This is only for $P \ll 1$. Stronger pulses need the full Rabi solution.
+
+The two ratios between the pulses are the pulse area corrections used elsewhere (`data_class.py`):
+
+- **Narrow transition** (compared to $1/T$): the transfer depends on the peak, $a_0^2 = 0.182$. The effective
+  Rabi frequency is $a_0 = 0.43$ times the peak one, the "0.42 if short".
+- **Broad spectrum** (compared to $1/T$): all of $|F|^2$ contributes, so the transfer depends on the total,
+  $\int(\Omega/\Omega_0)^2 dt/T = a_0^2 + a_1^2/2 + a_2^2/2 = 0.308$. The effective Rabi frequency is
+  $\sqrt{0.308} = 0.56$ times the peak one, the "sqrt(0.31) if long".
+
+The sidelobes matter when a weak signal is measured far from a strong resonance. Those of the square pulse only
+fall as $1/\nu^2$, with an average of $1/(2\pi^2 \nu^2T^2)$ of the peak. At 600 kHz that is still about
+$1.4\times10^{-3}$ for 10 us.
+
+## Settings in `thesis_plots.py`
+
+| Setting | Meaning |
+|---|---|
+| `pulse_length` | $T$ of both pulses, in us |
+| `pulse_FT_normalized` | `True`: each spectrum is divided by its own peak, to compare the shapes. `False`: $\lvert F\rvert^2$ in us^2 for the same peak amplitude, to compare the sizes. Saved with `_unnormalized` in the name |
+| `pulse_FT_log` | Log or linear scale for the spectra. The Blackman sidelobes are only visible on the log scale |
+| `pulse_nu_max` | Frequency range, in kHz |
+
+On the log scale the zeros should go to minus infinity. How deep they look depends only on the plotted points.
+
+## Error in `clockshift/Blackman_envelope.py`
+
+`Blackman_Fourier` in this older script has `c0*x**3` as the last term of its denominator, where it should be
+`c2*x**5` as in `BlackmanFourier2`. The spectrum it plots is therefore wrong. It has not been changed, and it is
+not used here.
