@@ -185,6 +185,14 @@ fig3_bin_width = 0.02 # largest difference in T/TF between any two runs in a gro
 fig3_color_by_ff = False
 fig3_font_change = -1 # points, relative to the other plots
 
+# signal purity: detuning needed for a purity R, vs. pulse time
+purity_EF = 15 # kHz
+purity_C = 2 # dimensionless contact, C/(N kF)
+purity_R = np.arange(1, 21) # one line for each
+purity_R_solid = 10 # drawn solid, and the others dotted
+purity_trf = [1, 1000] # us, range of pulse times
+purity_omegaa = 2000 # kHz, upper dashed line
+
 ### plot settings
 plt.rcdefaults()
 plt.rcParams.update(paper_settings) # from library.py
@@ -1070,5 +1078,28 @@ with plt.rc_context(fig3_rc):
 	ax_Id.set_yticks([0, 0.02, 0.04])
 weight_suffix = '_ToTF_bins' if fig3_bins == 'manuscript' and fig3_weight_bins == 'ToTF' else ''
 save_fig(fig_weight, 'dimer_weight_vs_contact' + fig3_suffix + weight_suffix)
+
+###
+### signal purity: detuning vs. pulse time
+###
+def purity_detuning(trf, R):
+	""" detuning omega/2pi in kHz for a pulse time in us: omega/EF = 2 pi^2 (tau_F/trf)^2 (R/C)^2 """
+	tau_F = 1e3/(2*np.pi*purity_EF) # us, hbar/EF
+	return purity_EF*2*np.pi**2*(tau_F/trf)**2*(R/purity_C)**2
+
+fig_purity, ax = plt.subplots(figsize=(fig_width, 6/10*fig_width))
+xx = np.geomspace(*purity_trf, 200)
+purity_norm = Normalize(purity_R.min(), purity_R.max())
+for R in purity_R:
+	ax.plot(xx, purity_detuning(xx, R), '-' if R == purity_R_solid else ':', color=sat_cmap(purity_norm(R)))
+for y, label in [(purity_EF, '$E_F$'), (purity_omegaa, r'$\omega_a$')]:
+	ax.axhline(y, ls='--', color='black', lw=1)
+	ax.text(0.98*purity_trf[1], 1.1*y, label, ha='right', va='bottom')
+ax.set(xscale='log', yscale='log', xlim=purity_trf, ylim=[1, 1e4],
+	   xlabel=r'Pulse time $t_\mathrm{rf}$ [$\mu$s]', ylabel=r'Detuning $\omega$ [kHz]')
+fig_purity.colorbar(ScalarMappable(purity_norm, sat_cmap), ax=ax, label='$R$', 
+                    #ticks=[1, 4, 7, 10]
+					)
+save_fig(fig_purity, 'signal_purity')
 
 plt.show()
