@@ -34,9 +34,12 @@ pulse time $t_\mathrm{rf}$. The Blackman is only above half of its peak for part
 The amplitude is the envelope of the rf, without the carrier, so $\nu$ is the detuning from the carrier in
 ordinary frequency, $\nu = \omega/2\pi$. For unit peak amplitude,
 
-$$F(\nu) = \int \frac{\Omega(t)}{\Omega_0}\,e^{-2\pi i \nu t}\,dt$$
+$$F(\nu) = \int_0^T \frac{\Omega(t)}{\Omega_0}\,e^{-2\pi i \nu t}\,dt$$
 
-With $\mathrm{sinc}(x) = \sin(\pi x)/(\pi x)$, and up to a phase that does not affect $|F|^2$:
+The limits are 0 and $T$ because the pulse is zero outside. The integral is over $t$ in seconds, so $F$ has units
+of time.
+
+With $\mathrm{sinc}(x) = \sin(\pi x)/(\pi x)$, and leaving out a phase $e^{-i\pi\nu T}$ that does not affect $|F|^2$:
 
 $$F_\mathrm{sq}(\nu) = T\,\mathrm{sinc}(\nu T)$$
 
@@ -44,7 +47,12 @@ $$F_\mathrm{B}(\nu) = T\left\{a_0\,\mathrm{sinc}(\nu T)
 + \frac{a_1}{2}\left[\mathrm{sinc}(\nu T-1) + \mathrm{sinc}(\nu T+1)\right]
 + \frac{a_2}{2}\left[\mathrm{sinc}(\nu T-2) + \mathrm{sinc}(\nu T+2)\right]\right\}$$
 
-Each cosine adds two copies of the sinc, shifted by $\pm n/T$. Their sidelobes nearly cancel those of the first
+The phase is there because the pulse is centered at $t = T/2$ and not at $t = 0$. This is also why $a_1$ has a minus
+sign in the pulse but a plus sign here: measured from the center, with $t = T/2 + t'$, the first cosine is
+$-a_1\cos(2\pi t/T) = +a_1\cos(2\pi t'/T)$. The second cosine keeps its sign.
+
+Each cosine adds two copies of the sinc, shifted by $\pm n/T$ in $\nu$, where $n/T$ is the frequency of the cosine.
+For example, $\mathrm{sinc}(\nu T - 1) = \mathrm{sinc}[(\nu - 1/T)\,T]$ is centered at $\nu = 1/T$. Their sidelobes nearly cancel those of the first
 term, which is why the Blackman sidelobes are so small. The cost is a wider peak.
 
 The Blackman formula was checked against a numerical integral of `ChipBlackman`. It also agrees with
