@@ -15,7 +15,7 @@ there). Everything with a tilde, and $g$ and $G$, has no units. Units only come 
 | $\Omega_0$ | peak Rabi frequency | rad/s |
 | $g(\tilde t) = \Omega(t)/\Omega_0$ | pulse shape, with a peak of 1 | none |
 | $G(\tilde\nu)$ | Fourier transform of $g$ | none |
-| $F(\nu)$ | Fourier transform of $\Omega(t)/\Omega_0$ over real time | s |
+| $W(\nu)$ | Fourier transform of $\Omega(t)/\Omega_0$ over real time | s |
 
 This $\tilde\nu$ is rescaled by the pulse length. It is not the $\tilde\omega$ of the spectra, which is rescaled
 by $E_F$.
@@ -68,21 +68,21 @@ These do not depend on the pulse length, so one table covers every pulse:
 Substituting $t = t_\mathrm{rf}\,\tilde t$ in the transform over real time gives $dt = t_\mathrm{rf}\,d\tilde t$ and
 $\nu t = \tilde\nu\,\tilde t$, so
 
-$$F(\nu) = \int \frac{\Omega(t)}{\Omega_0}\,e^{-2\pi i \nu t}\,dt = t_\mathrm{rf}\,G(\nu\,t_\mathrm{rf})$$
+$$W(\nu) = \int \frac{\Omega(t)}{\Omega_0}\,e^{-2\pi i \nu t}\,dt = t_\mathrm{rf}\,G(\nu\,t_\mathrm{rf})$$
 
 This is where the units of the plot come from. $\Omega/\Omega_0$ has no units, and the integral over $t$ adds one
-unit of time, so $F$ is in us and $|F|^2$ in us$^2$.
+unit of time, so $W$ is in us and $|W|^2$ in us$^2$.
 
 | To get | Do this | Square, 10 us | Blackman, 10 us |
 |---|---|---|---|
 | Frequency | $\tilde\nu/t_\mathrm{rf}$ | first zero 100 kHz | first zero 300 kHz |
 | Width | (width in $\tilde\nu$)$/t_\mathrm{rf}$ | 89 kHz | 161 kHz |
-| $\lvert F\rvert^2$ | $t_\mathrm{rf}^2\,\lvert G\rvert^2$ | peak 100 us$^2$ | peak 18.2 us$^2$ |
+| $\lvert W\rvert^2$ | $t_\mathrm{rf}^2\,\lvert G\rvert^2$ | peak 100 us$^2$ | peak 18.2 us$^2$ |
 
 A handy conversion: $\tilde\nu = 1$ is $1/t_\mathrm{rf}$, which is 100 kHz for 10 us and 5 kHz for 200 us.
 
-In `pulse_spectra.py`, `pulse_FT_normalized = True` plots $|F(\nu)|^2/|F(0)|^2 = |G(\tilde\nu)|^2/|G(0)|^2$, where
-$t_\mathrm{rf}^2$ cancels. `False` plots $|F|^2 = t_\mathrm{rf}^2\,|G|^2$ in us$^2$. The frequency axis is $\nu$ in kHz
+In `pulse_spectra.py`, `pulse_FT_normalized = True` plots $|W(\nu)|^2/|W(0)|^2 = |G(\tilde\nu)|^2/|G(0)|^2$, where
+$t_\mathrm{rf}^2$ cancels. `False` plots $|W|^2 = t_\mathrm{rf}^2\,|G|^2$ in us$^2$. The frequency axis is $\nu$ in kHz
 in both cases.
 
 ## Transfer
