@@ -4,9 +4,10 @@ Square and Blackman pulses, their squared Fourier transforms, and their effect o
 high frequency tail (HFT). See pulse_spectra.md
 """
 from thesis_common import okabe_ito, fig_width, nu_a, save_fig
-from library import ChipBlackman
+from library import ChipBlackman, ChipKaiser
 from scipy.signal import fftconvolve
 from scipy.optimize import brentq
+from scipy.special import i0, wofz
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -32,6 +33,13 @@ purity_range = [0, 1000] # kHz, plotted range of the signal purity
 # tail add up to the spectrum. False: the whole Lorentzian, including its own wing under the tail
 purity_cut_Lorentzian = True
 
+# signal purity for more envelopes, all with length pulse_length
+gauss_sigma = 1/6 # of the truncated Gaussian, in units of the pulse length. 1/6: cut at +/- 3 sigma
+kaiser_beta = 3
+# square, Blackman, Gaussian, Kaiser, Hamming
+env_colors = pulse_colors + [okabe_ito['green'], okabe_ito['purple'], okabe_ito['black']]
+table_nu = np.arange(50, 501, 50) # kHz, detunings in the printed LaTeX table
+
 Blackman_coeffs = {'exact':ChipBlackman.__defaults__[0], 'common':[0.42, 0.5, 0.08]}[pulse_Blackman]
 name_end = '' if pulse_Blackman == 'exact' else '_common_Blackman' # of the saved files
 
@@ -46,6 +54,23 @@ def square_FT(nu, T):
 def Blackman_FT(nu, T, a_n=Blackman_coeffs):
 	""" the same for the Blackman pulse. Each cosine in the pulse gives two sincs, shifted by +/- n/T """
 	return T*sum(a/2*(np.sinc(nu*T - n) + np.sinc(nu*T + n)) for n, a in enumerate(a_n))
+
+def Gaussian_FT(nu, T):
+	""" the same for exp(-t^2/(2 sigma^2)) cut at t = +/- T/2. This is the transform of the full Gaussian
+	times Re[erf(a + ib)], written with the Faddeeva function wofz since erf overflows at large b """
+	sigma = gauss_sigma*T
+	a, b = T/(2*np.sqrt(2)*sigma), np.sqrt(2)*np.pi*sigma*nu
+	return sigma*np.sqrt(2*np.pi)*(np.exp(-b**2) - np.exp(-a**2)*(np.exp(-2j*a*b)*wofz(-b + 1j*a)).real)
+
+def Kaiser_FT(nu, T):
+	""" the same for I0(beta sqrt(1 - (2t/T)^2))/I0(beta). The square root is imaginary in the central
+	peak, where the sinc becomes sinh(x)/x """
+	return T/i0(kaiser_beta)*np.sinc(np.sqrt((nu*T)**2 - (kaiser_beta/np.pi)**2 + 0j)).real
+
+def Hamming_FT(nu, T):
+	""" the same for 0.54 - 0.46 cos(2 pi t/T), which is the pulse called ChipKaiser in library.py """
+	c0 = ChipKaiser.__defaults__[0][0]
+	return Blackman_FT(nu, T, [c0, 1 - c0])
 
 def Lorentzian(nu):
 	""" peak of 1 and FWHM of spec_EF """
@@ -72,6 +97,18 @@ def convolve_pulse(y, FT, T):
 	""" convolve y(nu_conv) with |W|^2 divided by its area, so that a flat spectrum is unchanged """
 	W2 = FT(nu_conv/1e3, T)**2
 	return fftconvolve(y, W2/W2.sum(), mode='same')
+
+def signal_purity(FT, T):
+	""" R vs. nu_conv, the transfer from the tail over the transfer from the resonant part """
+	return (convolve_pulse(HFT(nu_conv), FT, T)
+			/convolve_pulse(resonant(nu_conv, purity_cut_Lorentzian), FT, T))
+
+def latex_number(x):
+	""" 3 significant figures, in scientific notation from 10^3 """
+	if x < 999.5:
+		return f'{x:.{max(0, 2 - int(np.floor(np.log10(x))))}f}'
+	mantissa, exponent = f'{x:.2e}'.split('e')
+	return rf'{mantissa}\times10^{{{int(exponent)}}}'
 
 # Much wider than the plots, since the tail and the square pulse sidelobes fall slowly
 nu_conv = np.arange(-200000, 200001)*0.1 # kHz
@@ -108,9 +145,7 @@ for T, ls in zip(spec_lengths, spec_linestyles):
 	for name, color, FT in [('Square', pulse_colors[0], square_FT), ('Blackman', pulse_colors[1], Blackman_FT)]:
 		label = rf'{name}, {T} $\mu$s'
 		ax_s.plot(nu_conv, convolve_pulse(spectrum, FT, T), ls, color=color, label=label)
-		# signal purity R, the transfer from the tail over the transfer from the resonant part
-		purity = (convolve_pulse(HFT(nu_conv), FT, T)
-				  /convolve_pulse(resonant(nu_conv, purity_cut_Lorentzian), FT, T))
+		purity = signal_purity(FT, T)
 		ax_R.plot(nu_conv[shown], purity[shown], ls, color=color, label=label)
 		print(f'{name} {T} us signal purity: ' + ', '.join(f'{np.interp(x, nu_conv, purity):.3g} at {x} kHz' for x in [50, 100, 200, 400, 1000]))
 ax_s.set(xlabel=r'Detuning $\nu$ [kHz]', ylabel='Spectral response [arb.]', xlim=spec_range, yscale='log', ylim=[5e-4, 2])
@@ -148,5 +183,29 @@ else:
 	ax_R.set_ylim(0, 6)
 ax_R.legend(frameon=False, loc='lower right' if purity_cut_Lorentzian else 'upper right', ncol=2, columnspacing=1, handlelength=1.5)
 save_fig(fig_R, 'pulse_signal_purity' + ('' if purity_cut_Lorentzian else '_full_Lorentzian') + name_end, Save)
+
+### signal purity for more envelopes, as a plot and a LaTeX table
+fig_env, ax_e = plt.subplots(figsize=(fig_width, 7/10*fig_width))
+env_purity = {}
+for (name, FT), color in zip([('Square', square_FT), ('Blackman', Blackman_FT), ('Gaussian', Gaussian_FT),
+							  ('Kaiser', Kaiser_FT), ('Hamming', Hamming_FT)], env_colors):
+	purity = signal_purity(FT, pulse_length)
+	ax_e.plot(nu_conv[shown], purity[shown], '-', color=color, label=name)
+	env_purity[name] = np.interp(table_nu, nu_conv, purity)
+ax_e.set(xlabel=r'Detuning $\nu$ [kHz]', ylabel='Signal purity $R$', xlim=purity_range)
+if purity_cut_Lorentzian:
+	ax_e.set_yscale('log')
+	ax_e.set_ylim(bottom=2e-4) # room for the legend
+else:
+	ax_e.set_ylim(0, 6)
+ax_e.legend(frameon=False, loc='lower right' if purity_cut_Lorentzian else 'upper right', ncol=2, columnspacing=1, handlelength=1.5)
+save_fig(fig_env, 'envelope_signal_purity' + ('' if purity_cut_Lorentzian else '_full_Lorentzian') + name_end, Save)
+
+print(f'\nSignal purity for {pulse_length} us pulses:\n')
+print(r'\begin{tabular}{' + 'c'*(1 + len(env_purity)) + '}')
+print(r'$\nu$ [kHz] & ' + ' & '.join(env_purity) + r' \\ \hline')
+for i, x in enumerate(table_nu):
+	print(f'{x} & ' + ' & '.join(f'${latex_number(R[i])}$' for R in env_purity.values()) + r' \\')
+print(r'\end{tabular}')
 
 plt.show()

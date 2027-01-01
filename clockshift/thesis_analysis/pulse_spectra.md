@@ -1,7 +1,7 @@
 # Square and Blackman pulse spectra
 
 This is about the figures made by `pulse_spectra.py`: `pulse_spectra_unnormalized` (or `pulse_spectra`, with
-normalized spectra), which has four panels, and `pulse_signal_purity`. Panels (a) and (b) compare a square and a Blackman pulse with
+normalized spectra), which has four panels, `pulse_signal_purity`, and `envelope_signal_purity`. Panels (a) and (b) compare a square and a Blackman pulse with
 the same length $T = 10\ \mu$s and the same peak amplitude: (a) the amplitude vs. time, and (b) the squared
 Fourier transform vs. frequency.
 
@@ -196,6 +196,77 @@ The formula in `signal_purity.py` is for a square pulse with its average sidelob
 gives 2.9 without the rollover (averages over 400 to 500 kHz). It is higher because the cut Lorentzian has 17% less area, and because the strong part of the tail near
 $\nu_0$ has sidelobes too, which count as signal.
 
+## Other envelopes: truncated Gaussian, Kaiser and Hamming
+
+`envelope_signal_purity` is the signal purity for five envelopes, all with $T = 10\ \mu$s. Here
+$t' = t - T/2$ is the time from the center of the pulse, $|t'| \le T/2$, and the peak amplitude is 1.
+
+**Truncated Gaussian**
+
+$$\frac{\Omega_\mathrm{G}(t')}{\Omega_0} = e^{-t'^2/2\sigma^2}$$
+
+with $\sigma = T/6$, so it is cut at $\pm3\sigma$. Its transform is that of the full Gaussian times a correction for the cut:
+
+$$W_\mathrm{G}(\nu) = \sqrt{2\pi}\,\sigma\,e^{-2\pi^2\sigma^2\nu^2}\,
+\mathrm{Re}\left[\mathrm{erf}\left(\frac{T}{2\sqrt{2}\,\sigma} + i\sqrt{2}\,\pi\sigma\nu\right)\right]$$
+
+The script uses an equivalent form with the Faddeeva function, because the erf overflows at large $\nu$.
+
+**Kaiser**
+
+$$\frac{\Omega_\mathrm{K}(t')}{\Omega_0} = \frac{I_0\left(\beta\sqrt{1 - (2t'/T)^2}\right)}{I_0(\beta)}$$
+
+with $\beta = 3$. $I_0$ is the modified Bessel function of the first kind. Its transform is
+
+$$W_\mathrm{K}(\nu) = \frac{T}{I_0(\beta)}\,\frac{\sin\sqrt{(\pi\nu T)^2 - \beta^2}}{\sqrt{(\pi\nu T)^2 - \beta^2}}$$
+
+For $\pi\nu T < \beta$ the square root is imaginary, and the fraction is $\sinh(x)/x$ with $x = \sqrt{\beta^2 - (\pi\nu T)^2}$.
+The zeros are at $\nu T = \sqrt{n^2 + (\beta/\pi)^2}$, so 1.38, 2.22, 3.15, ... For $\beta = 0$ it is the square pulse.
+
+**Hamming**
+
+$$\frac{\Omega_\mathrm{H}(t)}{\Omega_0} = c_0 - c_1\cos\left(\frac{2\pi t}{T}\right)$$
+
+with $c_0 = 0.54$ and $c_1 = 0.46$. This is the pulse called `ChipKaiser` in `library.py`, which is not a Kaiser. Like the
+Blackman, but with only one cosine,
+
+$$W_\mathrm{H}(\nu) = T\left\{c_0\,\mathrm{sinc}(\nu T)
++ \frac{c_1}{2}\left[\mathrm{sinc}(\nu T-1) + \mathrm{sinc}(\nu T+1)\right]\right\}$$
+
+It has one extra zero, at $\nu T = \sqrt{c_0/(c_0 - c_1)} = 2.60$.
+
+| | Square | Blackman | Gaussian | Kaiser | Hamming |
+|---|---|---|---|---|---|
+| Peak, $\lvert W(0)\rvert^2/T^2$ | 1 | 0.182 | 0.174 | 0.468 | 0.292 |
+| Full width at half maximum of $\lvert W\rvert^2$, times $T$ | 0.886 | 1.609 | 1.604 | 1.094 | 1.303 |
+| First zero, $\nu T$ | 1 | 3 | 3.48 | 1.38 | 2 |
+| Highest sidelobe / peak | -13 dB | -68 dB | -56 dB | -24 dB | -43 dB |
+| Total, $\int\lvert W\rvert^2 d\nu/T$ | 1 | 0.308 | 0.295 | 0.532 | 0.397 |
+| Amplitude at the ends | 1 | 0.007 | 0.011 | 0.205 | 0.080 |
+
+Far from resonance the sidelobes come from the step at the ends of the pulse. For a step of height $s$, $|W|^2$ averages to
+$s^2/(2\pi^2\nu^2)$, compared to the total $\int|W|^2 d\nu$. This is why the order of $R$ at large detuning follows
+the last row of the table.
+
+$R$ with the cut Lorentzian:
+
+| $\nu$ [kHz] | Square | Blackman | Gaussian | Kaiser | Hamming |
+|---|---|---|---|---|---|
+| 50 | $0.493$ | $0.296$ | $0.297$ | $0.377$ | $0.329$ |
+| 100 | $8.98$ | $0.528$ | $0.525$ | $1.77$ | $0.821$ |
+| 150 | $0.939$ | $1.29$ | $1.21$ | $23.1$ | $5.32$ |
+| 200 | $9.75$ | $6.51$ | $4.46$ | $19.7$ | $1.49\times10^{3}$ |
+| 250 | $1.13$ | $138$ | $27.7$ | $15.0$ | $3.97\times10^{3}$ |
+| 300 | $10.3$ | $1.73\times10^{5}$ | $289$ | $44.9$ | $3.36\times10^{3}$ |
+| 350 | $1.26$ | $3.55\times10^{6}$ | $2.88\times10^{4}$ | $15.0$ | $288$ |
+| 400 | $10.8$ | $6.64\times10^{6}$ | $1.42\times10^{4}$ | $69.5$ | $1.33\times10^{3}$ |
+| 450 | $1.35$ | $4.23\times10^{6}$ | $5.16\times10^{3}$ | $15.6$ | $152$ |
+| 500 | $11.1$ | $1.41\times10^{6}$ | $1.22\times10^{4}$ | $89.3$ | $983$ |
+
+$R$ oscillates, with peaks near the zeros of $|W|^2$. Those of the square pulse are at multiples of 100 kHz, so
+its column alternates between the peaks and the minima. The other columns also depend on where the detuning is in the
+oscillation. The Gaussian depends strongly on $\sigma$: a smaller one gives lower sidelobes but a wider peak.
+
 ## Settings in `pulse_spectra.py`
 
 | Setting | Meaning |
@@ -210,6 +281,8 @@ $\nu_0$ has sidelobes too, which count as signal.
 | `spec_lengths`, `spec_linestyles` | Pulse lengths for the convolved spectrum and the signal purity, in us, and their line styles |
 | `purity_range` | Plotted range of the signal purity, in kHz |
 | `purity_cut_Lorentzian` | Resonant part of $R$: `True` for only the part of the Lorentzian below the tail, `False` for all of it. Saved with `_full_Lorentzian` in the name if `False` |
+| `gauss_sigma`, `kaiser_beta` | $\sigma/T$ of the truncated Gaussian, and $\beta$ of the Kaiser pulse |
+| `env_colors`, `table_nu` | Colors for the five envelopes, and detunings in the printed LaTeX table, in kHz |
 
 On the log scale the zeros should go to minus infinity. How deep they look depends only on the plotted points.
 
