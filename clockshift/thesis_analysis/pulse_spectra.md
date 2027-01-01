@@ -1,7 +1,7 @@
 # Square and Blackman pulse spectra
 
-This is about `pulse_spectra_unnormalized.pdf` (and `pulse_spectra.pdf`, with normalized spectra), made by
-`pulse_spectra.py`. It compares a square and a Blackman pulse with
+This is about the figures made by `pulse_spectra.py`: `pulse_spectra_unnormalized` (or `pulse_spectra`, with
+normalized spectra), which has four panels, and `pulse_signal_purity`. Panels (a) and (b) compare a square and a Blackman pulse with
 the same length $T = 10\ \mu$s and the same peak amplitude: (a) the amplitude vs. time, and (b) the squared
 Fourier transform vs. frequency.
 
@@ -90,6 +90,21 @@ is how these coefficients keep them small.
 The common Blackman (0.42, 0.5, 0.08) has $a_0 - a_1 + a_2 = 0$, so it has only one extra zero, at $y = 3.06$. This is
 almost on top of the one at 3, so there is no visible doubling, and its first sidelobes are higher.
 
+The two Blackmans can be swapped with `pulse_Blackman`:
+
+| | Exact (lab pulse) | Common |
+|---|---|---|
+| $a_0, a_1, a_2$ | 0.42659, 0.49656, 0.076849 | 0.42, 0.5, 0.08 |
+| Peak, $\lvert W(0)\rvert^2$ | $0.182\,T^2$ | $0.176\,T^2$ |
+| Full width at half maximum | $1.609/T$ | $1.644/T$ |
+| Highest sidelobe / peak | $1.5\times10^{-7}$ (-68 dB) | $1.5\times10^{-6}$ (-58 dB) |
+| Total, $\int\lvert W\rvert^2 d\nu$ | $0.308\,T$ | $0.305\,T$ |
+| Sidelobes far away | $1/\nu^2$ | $1/\nu^6$ |
+| Signal purity at 400 kHz (cut, 10 us) | $7\times10^6$ | $7\times10^4$ |
+| Signal purity at 1000 kHz (cut, 10 us) | $1\times10^5$ | $1\times10^6$ |
+
+The common one falls faster because it starts and ends at zero. All other numbers in this note are for the exact one.
+
 ## Relation to the transfer
 
 For weak pulses, the transfer of a single narrow transition at detuning $\nu$ is
@@ -122,14 +137,79 @@ The sidelobes matter when a weak signal is measured far from a strong resonance.
 fall as $1/\nu^2$, with an average of $1/(2\pi^2 \nu^2T^2)$ of the peak. At 600 kHz that is still about
 $1.4\times10^{-3}$ for 10 us.
 
+## Effect on a spectrum with a high frequency tail
+
+Panel (c) shows an artificial spectrum before and after convolution with 10 us and
+200 us pulses:
+
+$$S(\nu) = \frac{1}{1 + (2\nu/E_F)^2}\ \ (\nu \le \nu_0), \qquad S(\nu) = A\,\frac{\nu^{-3/2}}{1 + \nu/\nu_a}\ \ (\nu > \nu_0)$$
+
+The tail goes as $\nu^{-3/2}$ well below $\nu_a$ and as $\nu^{-5/2}$ well above it, from the final state
+interactions. This is the same form as in `HFT_analysis.py`. The rollover is at the zero-range binding energy of
+the 13 dimer,
+
+$$\hbar\omega_a = \frac{\hbar^2}{m a_{13}^2}$$
+
+with $a_{13} = 167.6\,a_0\,[1 - 7.2/(B - 224.2)] = 222.3\,a_0$ at $B = 202.14$ G, as in `thesis_contact.py`. This gives
+$\nu_a = \omega_a/2\pi = 1.83$ MHz. The effective range is left out. The measured binding energy is 3.98 MHz, and `HFT_analysis.py`
+uses that (`Eb`) for its rollover. With 1.83 MHz the tail is already 18% lower at 400 kHz and 35% lower at 1 MHz.
+
+The Lorentzian has a full width at half maximum of $E_F = 15$ kHz. The tail can only meet it with the same value and
+slope at $\nu_0 = 13.1$ kHz (close to $\sqrt{3}E_F/2$, which is without the rollover), so its size $A$ is not a free parameter. If the area of the Lorentzian
+is 1/2, as for $\widetilde\Gamma$, the tail is that of a contact $\widetilde{C} = 1.80$.
+
+The convolution uses $|W|^2$ divided by its area, so the pulses are compared for the same transfer from a flat
+spectrum. A 200 us pulse is narrow compared to $E_F$ (4.4 kHz for the square, 8.0 kHz for the Blackman), so those
+curves almost follow the original spectrum. Panel (d) is the ratio of $|W|^2$ for the same peak amplitude, not normalized. It diverges at 100 and
+200 kHz, where the square pulse has zeros and the Blackman does not. Far away it approaches
+$(a_0 - a_1 + a_2)^2 = 4.7\times10^{-5}$, from the small step at the ends of the Blackman. The dashed
+lines are the zeros that only the Blackman has, at $\nu T = 3.5$ and 4.5 (3.06 for the common one). The dashed line in
+panel (c) is at $E_F$, close to $\nu_0$, and separates the resonant part ("Res.") from the tail ("HFT").
+
+`pulse_signal_purity` is the transfer from the tail divided by the transfer from the resonant part, each convolved:
+
+$$R(\nu) = \frac{(S_\mathrm{HFT} * |W|^2)(\nu)}{(S_\mathrm{res} * |W|^2)(\nu)}$$
+
+$S_\mathrm{HFT}$ is the tail above $\nu_0$, and $S_\mathrm{res}$ is the Lorentzian below $\nu_0$ ("cut"). They add up to
+$S$, and far above $\nu_0$ the resonant part is only there because of the pulse. This choice matters. With
+`purity_cut_Lorentzian = False`, $S_\mathrm{res}$ is the whole Lorentzian ("full"). It has its own $1/\nu^2$ wing, which
+is there without any pulse and limits $R$ for the Blackman:
+
+| Pulse | $R$ at | Square, cut | Blackman, cut | Square, full | Blackman, full |
+|---|---|---|---|---|---|
+| 10 us | 50 kHz | 0.49 | 0.30 | 0.35 | 0.24 |
+| 10 us | 100 kHz | 9.0 | 0.53 | 1.4 | 0.38 |
+| 10 us | 200 kHz | 9.8 | 6.5 | 1.8 | 1.6 |
+| 10 us | 400 kHz | 11 | $6.6\times10^{6}$ | 2.2 | 3.4 |
+| 10 us | 1000 kHz | 12 | $1.2\times10^{5}$ | 2.7 | 4.3 |
+| 200 us | 50 kHz | 18 | $2.2\times10^{5}$ | 1.4 | 1.5 |
+| 200 us | 100 kHz | 24 | $1.8\times10^{5}$ | 1.8 | 2.0 |
+| 200 us | 200 kHz | 32 | $2.2\times10^{5}$ | 2.4 | 2.7 |
+| 200 us | 400 kHz | 40 | $2.6\times10^{5}$ | 3.1 | 3.4 |
+| 200 us | 1000 kHz | 49 | $3.2\times10^{5}$ | 3.9 | 4.3 |
+
+The 10 us square pulse values are at the peaks of an oscillation, since its zeros are at multiples of 100 kHz, except at
+50 kHz. For 200 us the zeros are 5 kHz apart, and the resonance is wide enough to average over them.
+
+The formula in `signal_purity.py` is for a square pulse with its average sidelobe, a narrow resonance with an area of
+1/2, and a tail that is not broadened. With $\widetilde{C} = 1.79$ it gives $R = 2.1$ at 450 kHz. The cut version here
+gives 2.9 without the rollover (averages over 400 to 500 kHz). It is higher because the cut Lorentzian has 17% less area, and because the strong part of the tail near
+$\nu_0$ has sidelobes too, which count as signal.
+
 ## Settings in `pulse_spectra.py`
 
 | Setting | Meaning |
 |---|---|
 | `pulse_length` | $T$ of both pulses, in us |
+| `pulse_Blackman` | `'exact'` for the lab pulse, `'common'` for the textbook one. Saved with `_common_Blackman` in the name if `'common'` |
 | `pulse_FT_normalized` | `True`: each spectrum is divided by its own peak, to compare the shapes. `False`: $\lvert W\rvert^2$ in us^2 for the same peak amplitude, to compare the sizes. Saved with `_unnormalized` in the name |
 | `pulse_FT_log` | Log or linear scale for the spectra. The Blackman sidelobes are only visible on the log scale |
 | `pulse_nu_max` | Frequency range, in kHz |
+| `spec_EF`, `spec_range` | Width of the Lorentzian and plotted range of the artificial spectrum, in kHz |
+| `spec_omegaa` | Rollover of the tail, $\omega_a/2\pi$ in kHz, from `nu_a` in `thesis_common.py`, which `signal_purity.py` uses too. `np.inf` for only $\nu^{-3/2}$ |
+| `spec_lengths`, `spec_linestyles` | Pulse lengths for the convolved spectrum and the signal purity, in us, and their line styles |
+| `purity_range` | Plotted range of the signal purity, in kHz |
+| `purity_cut_Lorentzian` | Resonant part of $R$: `True` for only the part of the Lorentzian below the tail, `False` for all of it. Saved with `_full_Lorentzian` in the name if `False` |
 
 On the log scale the zeros should go to minus infinity. How deep they look depends only on the plotted points.
 

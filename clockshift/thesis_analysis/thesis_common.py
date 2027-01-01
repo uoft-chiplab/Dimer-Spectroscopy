@@ -23,7 +23,7 @@ fig3_path = os.path.join(ana_path, 'Figures', 'data', 'Fig3')
 fig_path = os.path.join(proj_path, 'figures')
 
 from data_class import Data
-from library import generate_plt_styles, paper_settings
+from library import generate_plt_styles, paper_settings, a0, hbar, h, mK
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgb, LinearSegmentedColormap, Normalize
@@ -44,6 +44,10 @@ min_shots_for_sem = 3
 # As in HFT_dimer_bg_analysis.py, dimer transfer alpha is the fractional loss, with
 # state 2 (c5) halved since two state 2 atoms are lost per dimer. No saturation scaling.
 alpha_scale = {'c9':1, 'c5':1/2}
+
+# Detuning where the HFT rolls over from -3/2 to -5/2, in the zero-range limit: hbar omega_a = hbar^2/(m a13^2)
+a13_m = 167.6*(1 - 7.2/(202.14 - 224.2))*a0 # m, 13 scattering length at 202.14 G, as in thesis_contact.py
+nu_a = hbar**2/(mK*a13_m**2)/h/1e3 # kHz, omega_a/2pi
 
 ### plot settings
 plt.rcdefaults()

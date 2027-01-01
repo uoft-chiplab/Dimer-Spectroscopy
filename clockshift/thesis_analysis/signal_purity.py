@@ -2,7 +2,7 @@
 """
 Signal purity: detuning needed for a purity R vs. pulse time
 """
-from thesis_common import fig_width, sat_cmap, save_fig
+from thesis_common import fig_width, nu_a, sat_cmap, save_fig
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
 import numpy as np
@@ -16,7 +16,7 @@ purity_C = 2 # dimensionless contact, C/(N kF)
 purity_R = np.arange(1, 21) # one line for each
 purity_R_solid = 10 # drawn solid, and the others dotted
 purity_trf = [1, 1000] # us, range of pulse times
-purity_omegaa = 2000 # kHz, upper dashed line
+purity_omegaa = nu_a # kHz, upper dashed line. HFT rollover, 1.83 MHz
 
 def purity_detuning(trf, R):
 	""" detuning omega/2pi in kHz for a pulse time in us: omega/EF = 2 pi^2 (tau_F/trf)^2 (R/C)^2 """
