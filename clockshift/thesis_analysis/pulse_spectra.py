@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 Square and Blackman pulses, their squared Fourier transforms, and their effect on a spectrum with a
-high frequency tail (HFT). See pulse_spectra.md
+high frequency tail (HFT). See pulse_spectra.md. The functions are in thesis_pulses.py
 """
 from thesis_common import okabe_ito, fig_width, nu_a, save_fig
-from library import ChipBlackman, ChipKaiser
-from scipy.signal import fftconvolve
-from scipy.optimize import brentq
-from scipy.special import i0, wofz
+from thesis_pulses import (Blackman_types, Blackman_FT, Gaussian_FT, Hamming_FT, HFT, Kaiser_FT, convolve_pulse,
+						   join_detuning, nu_conv, resonant, signal_purity, square_FT)
+from library import ChipBlackman
+from functools import partial
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -25,6 +25,7 @@ pulse_colors = [okabe_ito['blue'], okabe_ito['vermillion']] # square, Blackman
 # to nu^(-5/2) around omega_a
 spec_EF = 15 # kHz, FWHM of the Lorentzian
 spec_omegaa = nu_a # kHz, 1.83 MHz from a13 in thesis_common.py. np.inf: only nu^(-3/2)
+spec_C = 1.8 # contact, C/(N kF), for the size of the tail. 1.8 meets the Lorentzian without a step
 spec_lengths = [10, 200] # us, pulse lengths for the convolved spectrum and signal purity
 spec_linestyles = ['-', '--'] # for each pulse length
 spec_range = [-100, 500] # kHz, plotted range
@@ -40,68 +41,21 @@ kaiser_beta = 3
 env_colors = pulse_colors + [okabe_ito['green'], okabe_ito['purple'], okabe_ito['black']]
 table_nu = np.arange(50, 501, 50) # kHz, detunings in the printed LaTeX table
 
-Blackman_coeffs = {'exact':ChipBlackman.__defaults__[0], 'common':[0.42, 0.5, 0.08]}[pulse_Blackman]
+Blackman_coeffs = Blackman_types[pulse_Blackman]
 name_end = '' if pulse_Blackman == 'exact' else '_common_Blackman' # of the saved files
 
 def Blackman(x):
 	""" pulse with unit amplitude, for x = t/T """
 	return ChipBlackman(x, Blackman_coeffs)
 
-def square_FT(nu, T):
-	""" Fourier transform of a square pulse with unit amplitude and length T, centered at t = 0 """
-	return T*np.sinc(nu*T)
-
-def Blackman_FT(nu, T, a_n=Blackman_coeffs):
-	""" the same for the Blackman pulse. Each cosine in the pulse gives two sincs, shifted by +/- n/T """
-	return T*sum(a/2*(np.sinc(nu*T - n) + np.sinc(nu*T + n)) for n, a in enumerate(a_n))
-
-def Gaussian_FT(nu, T):
-	""" the same for exp(-t^2/(2 sigma^2)) cut at t = +/- T/2. This is the transform of the full Gaussian
-	times Re[erf(a + ib)], written with the Faddeeva function wofz since erf overflows at large b """
-	sigma = gauss_sigma*T
-	a, b = T/(2*np.sqrt(2)*sigma), np.sqrt(2)*np.pi*sigma*nu
-	return sigma*np.sqrt(2*np.pi)*(np.exp(-b**2) - np.exp(-a**2)*(np.exp(-2j*a*b)*wofz(-b + 1j*a)).real)
-
-def Kaiser_FT(nu, T):
-	""" the same for I0(beta sqrt(1 - (2t/T)^2))/I0(beta). The square root is imaginary in the central
-	peak, where the sinc becomes sinh(x)/x """
-	return T/i0(kaiser_beta)*np.sinc(np.sqrt((nu*T)**2 - (kaiser_beta/np.pi)**2 + 0j)).real
-
-def Hamming_FT(nu, T):
-	""" the same for 0.54 - 0.46 cos(2 pi t/T), which is the pulse called ChipKaiser in library.py """
-	c0 = ChipKaiser.__defaults__[0][0]
-	return Blackman_FT(nu, T, [c0, 1 - c0])
-
-def Lorentzian(nu):
-	""" peak of 1 and FWHM of spec_EF """
-	return 1/(1 + (2*nu/spec_EF)**2)
-
-def tail(nu):
-	""" HFT with the final state rollover, as in HFT_analysis.py, before matching its size """
-	return nu**(-3/2)/(1 + nu/spec_omegaa)
-
-# The tail can only meet the Lorentzian with the same value and slope at this detuning, close to
-# sqrt(3)/2*spec_EF. These are the log slopes, -dln(S)/dln(nu)
-nu_join = brentq(lambda nu: 2*(2*nu/spec_EF)**2/(1 + (2*nu/spec_EF)**2) - 3/2 - nu/(nu + spec_omegaa), spec_EF/2, 2*spec_EF)
-
-def HFT(nu):
-	""" the tail, which is zero below nu_join """
-	nu = np.asarray(nu, dtype=float)
-	return np.where(nu > nu_join, Lorentzian(nu_join)*tail(np.maximum(nu, nu_join))/tail(nu_join), 0)
-
-def resonant(nu, cut):
-	""" the Lorentzian, up to nu_join if cut """
-	return np.where(cut & (nu > nu_join), 0, Lorentzian(nu))
-
-def convolve_pulse(y, FT, T):
-	""" convolve y(nu_conv) with |W|^2 divided by its area, so that a flat spectrum is unchanged """
-	W2 = FT(nu_conv/1e3, T)**2
-	return fftconvolve(y, W2/W2.sum(), mode='same')
-
-def signal_purity(FT, T):
-	""" R vs. nu_conv, the transfer from the tail over the transfer from the resonant part """
-	return (convolve_pulse(HFT(nu_conv), FT, T)
-			/convolve_pulse(resonant(nu_conv, purity_cut_Lorentzian), FT, T))
+# functions with the settings above
+Blackman_FT = partial(Blackman_FT, a_n=Blackman_coeffs)
+Gaussian_FT = partial(Gaussian_FT, sigma=gauss_sigma)
+Kaiser_FT = partial(Kaiser_FT, beta=kaiser_beta)
+HFT = partial(HFT, EF=spec_EF, omegaa=spec_omegaa, C=spec_C)
+resonant = partial(resonant, EF=spec_EF, omegaa=spec_omegaa)
+signal_purity = partial(signal_purity, EF=spec_EF, omegaa=spec_omegaa, C=spec_C, cut=purity_cut_Lorentzian)
+nu_join = join_detuning(spec_EF, spec_omegaa)
 
 def latex_number(x):
 	""" 3 significant figures, in scientific notation from 10^3 """
@@ -109,9 +63,6 @@ def latex_number(x):
 		return f'{x:.{max(0, 2 - int(np.floor(np.log10(x))))}f}'
 	mantissa, exponent = f'{x:.2e}'.split('e')
 	return rf'{mantissa}\times10^{{{int(exponent)}}}'
-
-# Much wider than the plots, since the tail and the square pulse sidelobes fall slowly
-nu_conv = np.arange(-200000, 200001)*0.1 # kHz
 
 ### (a) pulses and (b) their squared Fourier transforms
 fig_pulses, ((ax_t, ax_f), (ax_s, ax_r)) = plt.subplots(2, 2, figsize=(2*fig_width, 15/10*fig_width))
@@ -136,10 +87,10 @@ else:
 
 ### (c) spectrum convolved with the pulses, and signal purity
 fig_R, ax_R = plt.subplots(figsize=(fig_width, 7/10*fig_width))
-spectrum = resonant(nu_conv, True) + HFT(nu_conv)
+spectrum = resonant(nu_conv, cut=True) + HFT(nu_conv)
 ax_s.plot(nu_conv, spectrum, ':', color='black', label='No pulse')
 print(f'omega_a/2pi = {spec_omegaa:.0f} kHz')
-print(f'Tail joins the Lorentzian at {nu_join:.1f} kHz')
+print(f'Tail starts at {nu_join:.1f} kHz')
 shown = (nu_conv >= purity_range[0]) & (nu_conv <= purity_range[1])
 for T, ls in zip(spec_lengths, spec_linestyles):
 	for name, color, FT in [('Square', pulse_colors[0], square_FT), ('Blackman', pulse_colors[1], Blackman_FT)]:

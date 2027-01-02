@@ -154,9 +154,11 @@ with $a_{13} = 167.6\,a_0\,[1 - 7.2/(B - 224.2)] = 222.3\,a_0$ at $B = 202.14$ G
 $\nu_a = \omega_a/2\pi = 1.83$ MHz. The effective range is left out. The measured binding energy is 3.98 MHz, and `HFT_analysis.py`
 uses that (`Eb`) for its rollover. With 1.83 MHz the tail is already 18% lower at 400 kHz and 35% lower at 1 MHz.
 
-The Lorentzian has a full width at half maximum of $E_F = 15$ kHz. The tail can only meet it with the same value and
-slope at $\nu_0 = 13.1$ kHz (close to $\sqrt{3}E_F/2$, which is without the rollover), so its size $A$ is not a free parameter. If the area of the Lorentzian
-is 1/2, as for $\widetilde\Gamma$, the tail is that of a contact $\widetilde{C} = 1.80$.
+The Lorentzian has a full width at half maximum of $E_F = 15$ kHz. If its area is 1/2, as for $\widetilde\Gamma$, the tail for a
+contact $\widetilde{C}$ is $\widetilde{C}/(2\sqrt{2}\,\pi^2)\,\tilde\omega^{-3/2}/(1 + \nu/\nu_a)$, which sets $A$. The contact is
+$\widetilde{C} = 1.8$. The tail starts at $\nu_0 = 13.1$ kHz (close to $\sqrt{3}E_F/2$), where it has the same log slope as the
+Lorentzian. With $\widetilde{C} = 1.80$ the values are also the same. For any other contact there is a step, e.g. 11% for 2.0. $R$ with the
+cut Lorentzian is proportional to $\widetilde{C}$.
 
 The convolution uses $|W|^2$ divided by its area, so the pulses are compared for the same transfer from a flat
 spectrum. A 200 us pulse is narrow compared to $E_F$ (4.4 kHz for the square, 8.0 kHz for the Blackman), so those
@@ -179,12 +181,12 @@ is there without any pulse and limits $R$ for the Blackman:
 |---|---|---|---|---|---|
 | 10 us | 50 kHz | 0.49 | 0.30 | 0.35 | 0.24 |
 | 10 us | 100 kHz | 9.0 | 0.53 | 1.4 | 0.38 |
-| 10 us | 200 kHz | 9.8 | 6.5 | 1.8 | 1.6 |
+| 10 us | 200 kHz | 9.7 | 6.5 | 1.8 | 1.6 |
 | 10 us | 400 kHz | 11 | $6.6\times10^{6}$ | 2.2 | 3.4 |
 | 10 us | 1000 kHz | 12 | $1.2\times10^{5}$ | 2.7 | 4.3 |
 | 200 us | 50 kHz | 18 | $2.2\times10^{5}$ | 1.4 | 1.5 |
 | 200 us | 100 kHz | 24 | $1.8\times10^{5}$ | 1.8 | 2.0 |
-| 200 us | 200 kHz | 32 | $2.2\times10^{5}$ | 2.4 | 2.7 |
+| 200 us | 200 kHz | 32 | $2.1\times10^{5}$ | 2.4 | 2.7 |
 | 200 us | 400 kHz | 40 | $2.6\times10^{5}$ | 3.1 | 3.4 |
 | 200 us | 1000 kHz | 49 | $3.2\times10^{5}$ | 3.9 | 4.3 |
 
@@ -192,7 +194,7 @@ The 10 us square pulse values are at the peaks of an oscillation, since its zero
 50 kHz. For 200 us the zeros are 5 kHz apart, and the resonance is wide enough to average over them.
 
 The formula in `signal_purity.py` is for a square pulse with its average sidelobe, a narrow resonance with an area of
-1/2, and a tail that is not broadened. With $\widetilde{C} = 1.79$ it gives $R = 2.1$ at 450 kHz. The cut version here
+1/2, and a tail that is not broadened. With $\widetilde{C} = 1.8$ it gives $R = 2.1$ at 450 kHz. The cut version here
 gives 2.9 without the rollover (averages over 400 to 500 kHz). It is higher because the cut Lorentzian has 17% less area, and because the strong part of the tail near
 $\nu_0$ has sidelobes too, which count as signal.
 
@@ -252,20 +254,108 @@ $R$ with the cut Lorentzian:
 
 | $\nu$ [kHz] | Square | Blackman | Gaussian | Kaiser | Hamming |
 |---|---|---|---|---|---|
-| 50 | $0.493$ | $0.296$ | $0.297$ | $0.377$ | $0.329$ |
-| 100 | $8.98$ | $0.528$ | $0.525$ | $1.77$ | $0.821$ |
-| 150 | $0.939$ | $1.29$ | $1.21$ | $23.1$ | $5.32$ |
-| 200 | $9.75$ | $6.51$ | $4.46$ | $19.7$ | $1.49\times10^{3}$ |
-| 250 | $1.13$ | $138$ | $27.7$ | $15.0$ | $3.97\times10^{3}$ |
-| 300 | $10.3$ | $1.73\times10^{5}$ | $289$ | $44.9$ | $3.36\times10^{3}$ |
-| 350 | $1.26$ | $3.55\times10^{6}$ | $2.88\times10^{4}$ | $15.0$ | $288$ |
-| 400 | $10.8$ | $6.64\times10^{6}$ | $1.42\times10^{4}$ | $69.5$ | $1.33\times10^{3}$ |
-| 450 | $1.35$ | $4.23\times10^{6}$ | $5.16\times10^{3}$ | $15.6$ | $152$ |
-| 500 | $11.1$ | $1.41\times10^{6}$ | $1.22\times10^{4}$ | $89.3$ | $983$ |
+| 50 | $0.492$ | $0.296$ | $0.296$ | $0.376$ | $0.328$ |
+| 100 | $8.97$ | $0.527$ | $0.524$ | $1.77$ | $0.819$ |
+| 150 | $0.937$ | $1.29$ | $1.21$ | $23.1$ | $5.31$ |
+| 200 | $9.73$ | $6.50$ | $4.45$ | $19.7$ | $1.49\times10^{3}$ |
+| 250 | $1.13$ | $137$ | $27.6$ | $14.9$ | $3.96\times10^{3}$ |
+| 300 | $10.3$ | $1.73\times10^{5}$ | $289$ | $44.8$ | $3.35\times10^{3}$ |
+| 350 | $1.26$ | $3.55\times10^{6}$ | $2.87\times10^{4}$ | $15.0$ | $288$ |
+| 400 | $10.7$ | $6.63\times10^{6}$ | $1.41\times10^{4}$ | $69.4$ | $1.32\times10^{3}$ |
+| 450 | $1.35$ | $4.22\times10^{6}$ | $5.15\times10^{3}$ | $15.6$ | $151$ |
+| 500 | $11.1$ | $1.41\times10^{6}$ | $1.22\times10^{4}$ | $89.2$ | $982$ |
 
 $R$ oscillates, with peaks near the zeros of $|W|^2$. Those of the square pulse are at multiples of 100 kHz, so
 its column alternates between the peaks and the minima. The other columns also depend on where the detuning is in the
 oscillation. The Gaussian depends strongly on $\sigma$: a smaller one gives lower sidelobes but a wider peak.
+
+## RF power needed for the HFT with a Blackman pulse
+
+$\Omega$ is the peak Rabi frequency in rad/s, $\alpha$ the fraction transferred from the tail, $t_\mathrm{rf} = T$,
+$\tau_F = \hbar/E_F$ and $\tilde\omega = \omega\tau_F$, with $\omega = 2\pi\nu$ in rad/s. Everything here is for the exact Blackman and for $\alpha \ll 1$.
+
+**For a given pulse time.** The scaled transfer is $\widetilde\Gamma = E_F\,\alpha/(\hbar\pi\int\Omega^2(t)\,dt)$, and for the Blackman
+$\int\Omega^2(t)\,dt = \kappa_B\Omega^2 t_\mathrm{rf}$ with $\kappa_B = a_0^2 + a_1^2/2 + a_2^2/2 = 0.308$. The tail is
+
+$$\widetilde\Gamma = \frac{\widetilde{C}}{2\sqrt{2}\,\pi^2}\,\frac{\tilde\omega^{-3/2}}{1 + \omega/\omega_a}$$
+
+Solving for $\Omega^2/\alpha$,
+
+$$\frac{\Omega^2}{\alpha} = \frac{2\sqrt{2}\,\pi}{\kappa_B}\,\frac{\tilde\omega^{3/2}}{\widetilde{C}\,\tau_F\,t_\mathrm{rf}}\left(1+\frac{\omega}{\omega_a}\right)
+\approx 28.8\,\frac{\tilde\omega^{3/2}}{\widetilde{C}\,\tau_F\,t_\mathrm{rf}}\left(1+\frac{\omega}{\omega_a}\right)$$
+
+For the average power over the pulse, multiply by $\kappa_B$. The result is then the same as for a square pulse.
+
+**With the signal purity.** $R$ is not independent of the other variables. For a narrow resonance, the resonant transfer is
+$\alpha_\mathrm{res} = \Omega^2|W_\mathrm{B}(\nu)|^2/4$, and $R = \alpha/\alpha_\mathrm{res}$, so
+
+$$\frac{\Omega^2}{\alpha} = \frac{4}{R\,|W_\mathrm{B}(\nu)|^2}$$
+
+For the total transfer, $\alpha + \alpha_\mathrm{res}$, multiply by $R/(1+R)$. Setting this equal to the first formula gives the
+purity,
+
+$$R = \frac{\kappa_B}{\sqrt{2}\,\pi^2}\,\frac{\widetilde{C}}{\sqrt{\tilde\omega}\,(1+\omega/\omega_a)}\,\frac{1}{y\,w(y)},
+\qquad y = \nu t_\mathrm{rf}, \qquad w(y) = \frac{|W_\mathrm{B}|^2}{t_\mathrm{rf}^2}$$
+
+**For a given purity.** The shortest pulse with a purity $R$ is $t_\mathrm{rf} = 2\pi y_R/\omega$, where $y_R$ is the solution between about 1 and 3 of
+
+$$y_R\,w(y_R) = \frac{\kappa_B}{\sqrt{2}\,\pi^2\,q}, \qquad q = \frac{R\sqrt{\tilde\omega}}{\widetilde{C}}\left(1+\frac{\omega}{\omega_a}\right)$$
+
+| $q$ | 1 | 10 | 100 | 1000 | $10^4$ |
+|---|---|---|---|---|---|
+| $y_R$ | 1.49 | 2.06 | 2.40 | 2.64 | 2.81 |
+
+Putting this pulse time in the first formula,
+
+$$\frac{\Omega^2}{\alpha} = \frac{\sqrt{2}}{\kappa_B\,y_R}\,\frac{\tilde\omega^{5/2}}{\widetilde{C}\,\tau_F^2}\left(1+\frac{\omega}{\omega_a}\right)
+\approx \frac{4.59}{y_R}\,\frac{\tilde\omega^{5/2}}{\widetilde{C}\,\tau_F^2}\left(1+\frac{\omega}{\omega_a}\right)$$
+
+- $y_R$ depends only weakly on $R$. From $R = 10$ to 1000 the pulse only gets 20 to 30% longer, and a longer pulse needs less power.
+- At a fixed purity the power goes as $\tilde\omega^{5/2}$ and not $\tilde\omega^{3/2}$, since the shortest pulse also gets shorter with detuning.
+
+**Comparison with the full convolution**, for $E_F = 15$ kHz and $\widetilde{C} = 1.8$:
+
+- First formula: within 1% for 200 us from 50 kHz. For 10 us the full result is lower by 11% at 300 kHz, 4% at 500 kHz and 1% at 1 MHz.
+  The 10 us formula should not be used below about 300 kHz, where it is off by 30 to 40% (100 to 200 kHz).
+- Given purity, for $R = 10$ to $10^4$ and 100 kHz to 1 MHz: the pulse time is within about 6%. $\Omega^2/\alpha$ is 15 to 36% too high, because
+  the broadening of the tail adds signal for such short pulses. At 50 kHz the pulse time is up to 17% too short, since the
+  resonance is not narrow compared to the detuning.
+
+| $R = 100$ at | Shortest pulse | $\Omega^2/\alpha$, formula | $\Omega^2/\alpha$, full convolution |
+|---|---|---|---|
+| 100 kHz | 25 us | 1.1 us^-2 | 0.92 us^-2 |
+| 300 kHz | 8.4 us | 19 us^-2 | 15.5 us^-2 |
+| 1000 kHz | 2.6 us | 487 us^-2 | 396 us^-2 |
+
+## Detuning for a given purity
+
+`purity_detuning(trf, R, pulse)` in `thesis_pulses.py` gives the lowest detuning with a purity $R$, for a pulse time in us. The
+detuning is $\omega/2\pi$ in kHz, or $\tilde\omega = \hbar\omega/E_F$ with `rescaled=True`:
+
+```python
+from thesis_pulses import purity_detuning
+purity_detuning(10, 100, 'Blackman') # 246.1
+purity_detuning(10, 100, 'Blackman', rescaled=True) # 16.41, in units of EF
+```
+
+`pulse` is `'square'`, `'Blackman'`, `'common Blackman'`, `'Gaussian'`, `'Kaiser'` or `'Hamming'`. It uses the full convolution
+with the artificial spectrum and the cut Lorentzian, and not the formulas above. $R$ oscillates with the sidelobes, so it has to
+stay above the given value for a full period $1/t_\mathrm{rf}$ from the returned detuning. The defaults are `EF=15` kHz and a contact
+of `C=1.8`. Since $R$ oscillates, the result can jump when $R$ is close to a minimum, as for the 10 us square pulse at $R = 1$
+(155 kHz for $\widetilde{C} = 1.8$, but 66 kHz for 2.0).
+
+It returns `nan` if $R$ is never reached. Because of the rollover, the tail falls faster than the sidelobes above $\omega_a$, so each
+pulse has a maximum $R$. For 10 us:
+
+| $R$ | 1 | 10 | 100 | 1000 | $10^4$ |
+|---|---|---|---|---|---|
+| Square | 155 kHz | | | | |
+| Kaiser | 87 kHz | 184 kHz | | | |
+| Hamming | 108 kHz | 160 kHz | 184 kHz | | |
+| Gaussian | 140 kHz | 224 kHz | 280 kHz | 318 kHz | |
+| Blackman | 138 kHz | 209 kHz | 246 kHz | 270 kHz | 286 kHz |
+
+The formula in `signal_purity.py` does not have the rollover, and uses the average sidelobe.
 
 ## Settings in `pulse_spectra.py`
 
@@ -278,6 +368,7 @@ oscillation. The Gaussian depends strongly on $\sigma$: a smaller one gives lowe
 | `pulse_nu_max` | Frequency range, in kHz |
 | `spec_EF`, `spec_range` | Width of the Lorentzian and plotted range of the artificial spectrum, in kHz |
 | `spec_omegaa` | Rollover of the tail, $\omega_a/2\pi$ in kHz, from `nu_a` in `thesis_common.py`, which `signal_purity.py` uses too. `np.inf` for only $\nu^{-3/2}$ |
+| `spec_C` | Contact $\widetilde{C}$, for the size of the tail |
 | `spec_lengths`, `spec_linestyles` | Pulse lengths for the convolved spectrum and the signal purity, in us, and their line styles |
 | `purity_range` | Plotted range of the signal purity, in kHz |
 | `purity_cut_Lorentzian` | Resonant part of $R$: `True` for only the part of the Lorentzian below the tail, `False` for all of it. Saved with `_full_Lorentzian` in the name if `False` |
